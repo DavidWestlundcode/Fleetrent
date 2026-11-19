@@ -11,9 +11,23 @@ import { exportToCsv } from '@/lib/csv';
 import { useStore } from '@/store';
 import { formatCurrency, formatDate, daysUntil, needsPartialInvoice, isOrderOverdue, calcOrderTotal } from '@/lib/utils';
 import type { Order, OrderStatus, Machine, Customer, InvoicePeriod } from '@/lib/types';
+import { buildOrderSearchIndex, matchOrderSearch, searchHitExcerpt, type OrderSearchHit } from '@/lib/order-search';
 import Pagination from '@/components/ui/Pagination';
 
 const PAGE_SIZE = 50;
+
+/** "Intern anteckning: …kunden står transport…" under a row that matched on a hidden field. */
+function SearchHitLine({ hit, className = '' }: { hit: OrderSearchHit; className?: string }) {
+  const { before, match, after } = searchHitExcerpt(hit);
+  return (
+    <p className={`mt-1 truncate text-[11.5px] text-slate-500 ${className}`} title={`${hit.label}: ${hit.text}`}>
+      <span className="font-medium text-slate-600">{hit.label}:</span>{' '}
+      {before}
+      {match && <mark className="rounded-[3px] bg-amber-100 px-0.5 text-slate-900">{match}</mark>}
+      {after}
+    </p>
+  );
+}
 
 function SortHeader<K extends string>({ label, column, activeKey, dir, onSort, className = '' }: {
   label: string; column: K; activeKey: K | null; dir: 'asc' | 'desc'; onSort: (col: K) => void; className?: string;
@@ -56,7 +70,7 @@ function ordersToCsvRows(list: Order[], machines: Machine[], customers: Customer
 
 function OrdersPageInner() {
   const searchParams = useSearchParams();
-  const { orders, machines, customers, deleteOrder, markInvoicePeriodSent, updateOrder } = useStore();
+  const { orders, machines, customers, articles, deleteOrder, markInvoicePeriodSent, updateOrder } = useStore();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>(() => {
     if (searchParams.get('returningSoon') === '1') return 'returning_soon';
@@ -72,18 +86,21 @@ function OrdersPageInner() {
   const hasActiveFilters = statusFilter !== 'all' || !!search;
   const clearAllFilters = () => { setStatusFilter('all'); setSearch(''); };
 
-  const filtered = useMemo(() => {
-    return orders
-      .filter((o) => {
-        const machine = machines.find((m) => m.id === o.machineId);
-        const customer = customers.find((c) => c.id === o.customerId);
-        const matchesSearch =
-          !search ||
-          o.orderNumber.toLowerCase().includes(search.toLowerCase()) ||
-          customer?.companyName.toLowerCase().includes(search.toLowerCase()) ||
-          machine?.name.toLowerCase().includes(search.toLowerCase()) ||
-          machine?.internalCode.toLowerCase().includes(search.toLowerCase()) ||
-          machine?.serialNumber.toLowerCase().includes(search.toLowerCase());
+  const searchIndex = useMemo(
+    () => buildOrderSearchIndex(orders, machines, customers, articles),
+    [orders, machines, customers, articles],
+  );
+
+  // Why each order matched, when it was on something the list doesn't show (a note, the
+  // reference, an article…), so the row can say so.
+  const { filtered, searchHits } = useMemo(() => {
+    const hits = new Map<string, OrderSearchHit>();
+    const list = searchIndex
+      .filter((entry) => {
+        const o = entry.order;
+        const hit = search.trim() ? matchOrderSearch(entry, search) : undefined;
+        if (hit === null) return false;
+        if (hit) hits.set(o.id, hit);
         const matchesStatus =
           statusFilter === 'all' ? true :
           statusFilter === '30_dagar' ? needsPartialInvoice(o) :
@@ -94,10 +111,12 @@ function OrdersPageInner() {
           statusFilter !== 'aktiv' || rentalTypeFilter === 'all' ? true :
           rentalTypeFilter === 'avtalshyra' ? !!o.isLongTerm :
           !o.isLongTerm;
-        return matchesSearch && matchesStatus && matchesRentalType;
+        return matchesStatus && matchesRentalType;
       })
+      .map((entry) => entry.order)
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-  }, [orders, machines, customers, search, statusFilter, rentalTypeFilter]);
+    return { filtered: list, searchHits: hits };
+  }, [searchIndex, search, statusFilter, rentalTypeFilter]);
 
   useEffect(() => { setPage(1); }, [search, statusFilter, rentalTypeFilter]);
   useEffect(() => { if (statusFilter !== 'aktiv') setRentalTypeFilter('all'); }, [statusFilter]);
@@ -338,7 +357,7 @@ function OrdersPageInner() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
               <input
                 type="text"
-                placeholder="Sök ordernr, kund, maskin..."
+                placeholder="Sök ordernr, kund, maskin, anteckning, referens..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="w-full pl-9 pr-4 py-2 text-[13px] bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition-all placeholder:text-slate-400"
@@ -582,6 +601,7 @@ function OrdersPageInner() {
                         <span className="text-[13px] font-medium text-slate-800">{order.orderNumber}</span>
                         {order.isLongTerm && <LongTermBadge />}
                       </div>
+                      {searchHits.has(order.id) && <SearchHitLine hit={searchHits.get(order.id)!} className="max-w-[300px]" />}
                     </td>
                     <td className="px-4 py-3.5 text-[13px] text-slate-700">{customer?.companyName ?? '–'}</td>
                     <td className="px-4 py-3.5 text-[13px] text-slate-500">
@@ -666,6 +686,7 @@ function OrdersPageInner() {
                   {machine?.name ?? '–'}
                   {machine?.internalCode && <span className="text-slate-400"> · {machine.internalCode}</span>}
                 </p>
+                {searchHits.has(order.id) && <SearchHitLine hit={searchHits.get(order.id)!} />}
                 <div className="flex items-end justify-between mt-3 pt-3 border-t border-slate-100">
                   <div>
                     <p className="text-[11px] text-slate-400">

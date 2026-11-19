@@ -3,11 +3,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Search, Truck, ClipboardList, Building2 } from 'lucide-react';
 import { useStore } from '@/store';
+import { buildOrderSearchIndex, matchOrderSearch, searchHitExcerpt, type OrderSearchHit } from '@/lib/order-search';
 
 const MAX_PER_GROUP = 5;
 
 export default function GlobalSearch() {
-  const { machines, orders, customers } = useStore();
+  const { machines, orders, customers, articles } = useStore();
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -47,20 +48,22 @@ export default function GlobalSearch() {
       .slice(0, MAX_PER_GROUP);
   }, [customers, q]);
 
+  // Same matcher as the orders list, so a note, reference or Fortnox number finds the order here too.
+  const orderIndex = useMemo(
+    () => buildOrderSearchIndex(orders, machines, customers, articles),
+    [orders, machines, customers, articles],
+  );
   const matchedOrders = useMemo(() => {
     if (!q) return [];
-    return orders
-      .filter((o) => {
-        const customer = customers.find((c) => c.id === o.customerId);
-        const machine = machines.find((m) => m.id === o.machineId);
-        return (
-          o.orderNumber.toLowerCase().includes(q) ||
-          customer?.companyName.toLowerCase().includes(q) ||
-          machine?.name.toLowerCase().includes(q)
-        );
-      })
-      .slice(0, MAX_PER_GROUP);
-  }, [orders, machines, customers, q]);
+    const out: { order: (typeof orders)[number]; hit?: OrderSearchHit }[] = [];
+    for (const entry of orderIndex) {
+      const hit = matchOrderSearch(entry, q);
+      if (hit === null) continue;
+      out.push({ order: entry.order, hit });
+      if (out.length >= MAX_PER_GROUP) break;
+    }
+    return out;
+  }, [orderIndex, q]);
 
   const hasResults = matchedMachines.length > 0 || matchedOrders.length > 0 || matchedCustomers.length > 0;
 
@@ -92,10 +95,14 @@ export default function GlobalSearch() {
                 )}
                 {matchedOrders.length > 0 && (
                   <ResultGroup icon={<ClipboardList className="w-3.5 h-3.5" />} label="Ordrar">
-                    {matchedOrders.map((o) => {
+                    {matchedOrders.map(({ order: o, hit }) => {
                       const customer = customers.find((c) => c.id === o.customerId);
+                      const excerpt = hit ? searchHitExcerpt(hit, 10, 40) : null;
+                      const subtitle = excerpt
+                        ? `${hit!.label}: ${excerpt.before}${excerpt.match}${excerpt.after}`
+                        : customer?.companyName ?? '';
                       return (
-                        <ResultLink key={o.id} href={`/orders/${o.id}`} onClick={() => setOpen(false)} title={o.orderNumber} subtitle={customer?.companyName ?? ''} />
+                        <ResultLink key={o.id} href={`/orders/${o.id}`} onClick={() => setOpen(false)} title={`${o.orderNumber}${hit && customer ? ` · ${customer.companyName}` : ''}`} subtitle={subtitle} />
                       );
                     })}
                   </ResultGroup>
