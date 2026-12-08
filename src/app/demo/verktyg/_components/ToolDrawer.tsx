@@ -1,13 +1,14 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { QRCodeSVG } from 'qrcode.react';
-import { X, Printer, PackageCheck, Wrench, TriangleAlert } from 'lucide-react';
+import { X, Printer, PackageCheck, PackageOpen, Wrench, TriangleAlert, ArrowLeftRight, CircleCheck } from 'lucide-react';
 import { useDemo } from './store';
 import { Avatar, ProjectTag, StatusBadge, ToolIcon, EventIcon, describeEvent } from './ui';
 import {
-  MANAGER_ID, ORG, toolById, personById, projectById, formatDate, formatDateTime, formatKr, timeAgo, daysSince,
+  MANAGER_ID, ORG, PEOPLE, PROJECTS, STORE_PERSON_ID, toolById, personById, projectById,
+  formatDate, formatDateTime, formatKr, timeAgo, daysSince, type ToolState,
 } from '@/lib/demo-verktyg/data';
 
 export function toolUrl(code: string) {
@@ -18,6 +19,7 @@ export function ToolDrawer({ toolId, onClose }: { toolId: string; onClose: () =>
   const { state, events, now, act } = useDemo();
   const tool = toolById.get(toolId);
   const s = state.get(toolId);
+  const [flash, setFlash] = useState<string | null>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -85,19 +87,32 @@ export function ToolDrawer({ toolId, onClose }: { toolId: string; onClose: () =>
               </div>
             )}
 
+            {flash && (
+              <p className="flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-[13px] text-emerald-800">
+                <CircleCheck className="w-4 h-4 shrink-0" /> {flash}
+              </p>
+            )}
+
+            <AssignForm
+              key={`${toolId}-${s.status}-${s.holderId}-${s.projectId}`}
+              toolId={toolId}
+              s={s}
+              onDone={setFlash}
+            />
+
             <div className="flex flex-wrap gap-2 pt-1">
               {s.status !== 'forrad' && (
-                <ActionButton icon={PackageCheck} onClick={() => act({ toolId, type: 'retur', personId: null, projectId: null, fromId: s.holderId ?? s.lastHolderId, byId: MANAGER_ID, note: null })}>
+                <ActionButton icon={PackageCheck} onClick={() => { setFlash(null); act({ toolId, type: 'retur', personId: null, projectId: null, fromId: s.holderId ?? s.lastHolderId, byId: MANAGER_ID, note: null }); }}>
                   Registrera retur
                 </ActionButton>
               )}
               {(s.status === 'forrad' || s.status === 'ute') && (
-                <ActionButton icon={Wrench} onClick={() => act({ toolId, type: 'service', personId: null, projectId: null, fromId: s.holderId, byId: MANAGER_ID, note: 'Skickad på service av ledningen' })}>
+                <ActionButton icon={Wrench} onClick={() => { setFlash(null); act({ toolId, type: 'service', personId: null, projectId: null, fromId: s.holderId, byId: MANAGER_ID, note: 'Skickad på service av ledningen' }); }}>
                   Skicka på service
                 </ActionButton>
               )}
               {s.status === 'ute' && (
-                <ActionButton icon={TriangleAlert} tone="red" onClick={() => act({ toolId, type: 'saknas', personId: null, projectId: null, fromId: s.holderId, byId: MANAGER_ID, note: 'Markerad som saknad av ledningen' })}>
+                <ActionButton icon={TriangleAlert} tone="red" onClick={() => { setFlash(null); act({ toolId, type: 'saknas', personId: null, projectId: null, fromId: s.holderId, byId: MANAGER_ID, note: 'Markerad som saknad av ledningen' }); }}>
                   Markera som saknad
                 </ActionButton>
               )}
@@ -157,6 +172,108 @@ export function ToolDrawer({ toolId, onClose }: { toolId: string; onClose: () =>
             )}
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Hand a tool out (or move one that is already out) straight from the management view,
+ * without scanning: pick a person and a project.
+ */
+function AssignForm({ toolId, s, onDone }: { toolId: string; s: ToolState; onDone: (msg: string) => void }) {
+  const { act, state } = useDemo();
+  const isOut = s.status === 'ute';
+  const [open, setOpen] = useState(!isOut);
+  const [personId, setPersonId] = useState(isOut ? s.holderId ?? '' : '');
+  const [projectId, setProjectId] = useState(isOut ? s.projectId ?? '' : '');
+  const [busy, setBusy] = useState(false);
+
+  if (s.status === 'service') return null;
+
+  if (!open) {
+    return (
+      <button
+        onClick={() => setOpen(true)}
+        className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-slate-200 text-[13px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+      >
+        <ArrowLeftRight className="w-4 h-4" aria-hidden /> Flytta till annan person eller projekt
+      </button>
+    );
+  }
+
+  // The project the person most likely works on: where they already have tools, else their team.
+  const suggest = (pid: string) => {
+    for (const st of state.values()) if (st.holderId === pid && st.projectId) return st.projectId;
+    return PROJECTS.find((p) => p.active && p.team.includes(pid))?.id ?? '';
+  };
+
+  const personChanged = personId !== (s.holderId ?? '');
+  const changed = !isOut || personChanged || projectId !== (s.projectId ?? '');
+  const first = personById.get(personId)?.name.split(' ')[0] ?? '';
+  const code = projectById.get(projectId)?.code ?? '';
+  const label = !isOut ? `Lämna ut till ${first} · ${code}` : personChanged ? `Lämna över till ${first} · ${code}` : `Flytta till ${code}`;
+
+  const submit = async () => {
+    if (!personId || !projectId) return;
+    setBusy(true);
+    const name = personById.get(personId)?.name;
+    if (!isOut) {
+      await act({ toolId, type: 'uttag', personId, projectId, fromId: null, byId: MANAGER_ID, note: null });
+      onDone(`Utlämnad till ${name}, projekt ${code}.`);
+    } else if (personChanged) {
+      await act({ toolId, type: 'overlamning', personId, projectId, fromId: s.holderId, byId: MANAGER_ID, note: null });
+      onDone(`Överlämnad till ${name}, projekt ${code}.`);
+    } else {
+      await act({ toolId, type: 'byt_projekt', personId, projectId, fromId: null, byId: MANAGER_ID, note: null });
+      onDone(`Flyttad till projekt ${code}.`);
+    }
+    setBusy(false);
+  };
+
+  const field = 'w-full px-2.5 py-2 text-[13px] bg-white border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400';
+
+  return (
+    <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-3.5 space-y-3">
+      <p className="flex items-center gap-2 text-[13px] font-semibold text-slate-900">
+        <PackageOpen className="w-4 h-4 text-blue-600" aria-hidden />
+        {isOut ? 'Flytta verktyget' : s.status === 'saknas' ? 'Hittad? Lämna ut den' : 'Lämna ut'}
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="block">
+          <span className="block text-[11px] font-semibold text-slate-500 mb-1">Till vem</span>
+          <select
+            value={personId}
+            onChange={(e) => {
+              const v = e.target.value;
+              setPersonId(v);
+              if (!isOut && v) setProjectId(suggest(v) || projectId);
+            }}
+            className={field}
+          >
+            <option value="">Välj person</option>
+            {PEOPLE.filter((p) => p.id !== STORE_PERSON_ID).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </label>
+        <label className="block">
+          <span className="block text-[11px] font-semibold text-slate-500 mb-1">Projekt</span>
+          <select value={projectId} onChange={(e) => setProjectId(e.target.value)} className={field}>
+            <option value="">Välj projekt</option>
+            {PROJECTS.filter((p) => p.active).map((p) => <option key={p.id} value={p.id}>{p.code} – {p.name}</option>)}
+          </select>
+        </label>
+      </div>
+      <div className="flex gap-2">
+        <button
+          onClick={submit}
+          disabled={!personId || !projectId || !changed || busy}
+          className="flex-1 px-3 py-2.5 rounded-lg bg-blue-600 text-white text-[13.5px] font-semibold hover:bg-blue-700 disabled:bg-slate-300 disabled:cursor-not-allowed cursor-pointer"
+        >
+          {personId && projectId ? label : isOut ? 'Välj ny person eller projekt' : 'Välj person och projekt'}
+        </button>
+        {isOut && (
+          <button onClick={() => setOpen(false)} className="px-3 py-2.5 rounded-lg text-[13px] font-medium text-slate-500 hover:bg-white cursor-pointer">Avbryt</button>
+        )}
       </div>
     </div>
   );

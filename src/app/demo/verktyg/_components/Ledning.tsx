@@ -402,7 +402,7 @@ function ToolTable({ rows, onTool, showDays = false }: { rows: Row[]; onTool: (i
             const holder = s.holderId ? personById.get(s.holderId) : null;
             const days = s.outSince ? daysSince(s.outSince, now) : 0;
             return (
-              <tr key={tool.id} onClick={() => onTool(tool.id)} className="hover:bg-slate-50 cursor-pointer">
+              <tr key={tool.id} onClick={() => onTool(tool.id)} className="group hover:bg-slate-50 cursor-pointer">
                 <td className="px-5 py-2.5">
                   <span className="flex items-center gap-3">
                     <ToolIcon category={tool.category} className="w-8 h-8" iconClass="w-4 h-4" />
@@ -420,7 +420,14 @@ function ToolTable({ rows, onTool, showDays = false }: { rows: Row[]; onTool: (i
                 </td>
                 <td className="px-3 py-2.5">{s.projectId ? <ProjectTag projectId={s.projectId} /> : <span className="text-slate-300">–</span>}</td>
                 <td className={`px-5 py-2.5 text-right whitespace-nowrap tabular-nums ${showDays && days > LONG_DAYS ? 'text-amber-700 font-semibold' : 'text-slate-500'}`}>
-                  {showDays ? `${days} dagar` : s.since ? timeAgo(s.since, now) : '–'}
+                  {s.status === 'forrad' && !showDays ? (
+                    <>
+                      <span className="group-hover:hidden">{s.since ? timeAgo(s.since, now) : '–'}</span>
+                      <span className="hidden group-hover:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[12px] font-semibold">
+                        Lämna ut <ChevronRight className="w-3 h-3" />
+                      </span>
+                    </>
+                  ) : showDays ? `${days} dagar` : s.since ? timeAgo(s.since, now) : '–'}
                 </td>
               </tr>
             );
