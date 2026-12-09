@@ -1,15 +1,16 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { QRCodeSVG } from 'qrcode.react';
 import {
   ScanQrCode, ChevronLeft, ChevronRight, Search, Phone, CircleCheck, PackageOpen, PackageCheck,
-  ArrowLeftRight, FolderKanban, Wrench, LogOut, TriangleAlert,
+  ArrowLeftRight, FolderKanban, Wrench, LogOut, TriangleAlert, X,
 } from 'lucide-react';
 import { Logo } from '@/components/ui/Logo';
 import { useDemo } from './store';
-import { Avatar, ProjectTag, StatusBadge, ToolIcon, EventIcon, describeEvent } from './ui';
+import { Avatar, ProjectTag, StatusBadge, ToolIcon, EventIcon, describeEvent, shelfTools, toolUrl } from './ui';
 import {
   ORG, PEOPLE, PROJECTS, STORE_PERSON_ID, TOOLS, findToolByCode, personById, projectById,
   daysSince, formatDateTime, timeAgo, type Tool,
@@ -94,7 +95,13 @@ function IdentityPicker() {
 
 export function MobileHome() {
   const { me, state, now } = useDemo();
-  const [scanOpen, setScanOpen] = useState(() => new URLSearchParams(window.location.search).has('skanna'));
+  // useSearchParams, not window.location: after a client-side link ("Skanna nästa") the
+  // browser URL is only updated once the new page has rendered.
+  const wantsScan = useSearchParams().has('skanna');
+  // Inside the desktop demo's phone frame there is no camera, so the scan button opens a simulated one.
+  const [embedded] = useState(() => window.self !== window.top);
+  const [scan, setScan] = useState<'closed' | 'camera' | 'manual'>(() =>
+    wantsScan ? (embedded ? 'camera' : 'manual') : 'closed');
   const [q, setQ] = useState('');
 
   if (!me) return <Shell><IdentityPicker /></Shell>;
@@ -113,14 +120,15 @@ export function MobileHome() {
 
       <div className="mt-5">
         <button
-          onClick={() => setScanOpen(!scanOpen)}
+          onClick={() => setScan(scan === 'closed' ? (embedded ? 'camera' : 'manual') : 'closed')}
           className="w-full flex items-center justify-center gap-2.5 h-16 rounded-2xl bg-blue-600 text-white text-[17px] font-semibold shadow-lg shadow-blue-600/25 active:bg-blue-700 cursor-pointer"
         >
           <ScanQrCode className="w-6 h-6" /> Skanna verktyg
         </button>
-        {scanOpen ? <ScanPanel /> : (
+        {scan === 'manual' ? <ScanPanel embedded={embedded} /> : (
           <p className="mt-2 text-center text-[12.5px] text-slate-500">Skanna QR-koden och välj projekt, sen är det klart.</p>
         )}
+        {scan === 'camera' && <DemoCamera onClose={() => setScan('closed')} onManual={() => setScan('manual')} />}
       </div>
 
       <section className="mt-7">
@@ -200,12 +208,77 @@ function WhereRow({ tool }: { tool: Tool }) {
   );
 }
 
-function ScanPanel() {
+/** Desktop demo only: stands in for the phone camera and "reads" the next label in the store room. */
+function DemoCamera({ onClose, onManual }: { onClose: () => void; onManual: () => void }) {
+  const router = useRouter();
+  const { state, me } = useDemo();
+  // The next kind of tool the person doesn't already carry, so "Skanna nästa" doesn't read the same model twice.
+  const [tool] = useState(() => {
+    const shelf = shelfTools(state, TOOLS.length);
+    const carried = new Set(TOOLS.filter((t) => state.get(t.id)?.holderId === me).map((t) => t.category));
+    return shelf.find((t) => !carried.has(t.category)) ?? shelf[0] ?? null;
+  });
+  const [read, setRead] = useState(false);
+
+  useEffect(() => {
+    if (!tool) return;
+    const found = window.setTimeout(() => setRead(true), 1400);
+    const open = window.setTimeout(() => router.push(`/demo/verktyg/v/${tool.code}`), 2100);
+    return () => {
+      window.clearTimeout(found);
+      window.clearTimeout(open);
+    };
+  }, [tool, router]);
+
+  const corner = read ? 'border-emerald-400' : 'border-white';
+  return (
+    <div className="fixed inset-0 z-40 bg-[#05070d] text-white flex flex-col" role="dialog" aria-modal="true" aria-label="Skanna verktyg">
+      <style>{'@keyframes camsweep{0%{top:12%}50%{top:84%}100%{top:12%}}'}</style>
+      <div className="h-14 px-4 flex items-center justify-between shrink-0">
+        <span className="text-[15px] font-semibold">Skanna verktyg</span>
+        <button onClick={onClose} className="w-9 h-9 -mr-1.5 rounded-full flex items-center justify-center text-slate-300 hover:bg-white/10 cursor-pointer" aria-label="Stäng kameran">
+          <X className="w-5 h-5" />
+        </button>
+      </div>
+      <div className="flex-1 flex flex-col items-center justify-center px-6 text-center">
+        {tool ? (
+          <>
+            <div className="relative w-60 h-60">
+              {['top-0 left-0 border-t-4 border-l-4 rounded-tl-2xl', 'top-0 right-0 border-t-4 border-r-4 rounded-tr-2xl', 'bottom-0 left-0 border-b-4 border-l-4 rounded-bl-2xl', 'bottom-0 right-0 border-b-4 border-r-4 rounded-br-2xl'].map((c) => (
+                <span key={c} className={`absolute w-10 h-10 transition-colors ${corner} ${c}`} />
+              ))}
+              <div className="absolute inset-7 rounded-xl bg-white text-slate-900 flex flex-col items-center justify-center -rotate-3 shadow-2xl">
+                <QRCodeSVG value={toolUrl(tool.code)} size={112} level="M" />
+                <span className="mt-1.5 text-[15px] font-extrabold tracking-wide">{tool.code}</span>
+              </div>
+              {!read && (
+                <span className="absolute left-4 right-4 h-0.5 rounded-full bg-emerald-400 shadow-[0_0_14px_3px_rgba(52,211,153,0.65)] animate-[camsweep_1.4s_ease-in-out_infinite] motion-reduce:hidden" />
+              )}
+            </div>
+            <p aria-live="polite" className="mt-7 text-[15px] font-semibold">
+              {read
+                ? <span className="inline-flex items-center gap-1.5 text-emerald-400"><CircleCheck className="w-5 h-5" /> QR-kod läst · {tool.code}</span>
+                : 'Rikta kameran mot QR-koden…'}
+            </p>
+            <p className="mt-1 text-[13px] text-slate-400">{read ? tool.name : 'Demo: kameran läser nästa etikett i förrådet.'}</p>
+          </>
+        ) : (
+          <p className="text-[14px] text-slate-300">Inga verktyg står i förrådet just nu.</p>
+        )}
+      </div>
+      <div className="px-4 pb-8 shrink-0">
+        <button onClick={onManual} className="w-full h-12 rounded-2xl bg-white/10 text-[15px] font-semibold hover:bg-white/15 cursor-pointer">
+          Skriv numret i stället
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ScanPanel({ embedded }: { embedded: boolean }) {
   const router = useRouter();
   const [num, setNum] = useState('');
   const [error, setError] = useState(false);
-  // Inside the phone frame on the desktop demo there is no camera; the labels next to it stand in for one.
-  const [embedded] = useState(() => window.self !== window.top);
   return (
     <div className="mt-3 rounded-2xl bg-white border border-slate-200 p-4 space-y-4">
       <ol className="space-y-2.5">

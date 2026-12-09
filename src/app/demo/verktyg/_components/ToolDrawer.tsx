@@ -5,15 +5,11 @@ import Link from 'next/link';
 import { QRCodeSVG } from 'qrcode.react';
 import { X, Printer, PackageCheck, PackageOpen, Wrench, TriangleAlert, ArrowLeftRight, CircleCheck } from 'lucide-react';
 import { useDemo } from './store';
-import { Avatar, ProjectTag, StatusBadge, ToolIcon, EventIcon, describeEvent } from './ui';
+import { Avatar, ProjectTag, StatusBadge, ToolIcon, EventIcon, describeEvent, toolUrl } from './ui';
 import {
   MANAGER_ID, ORG, PEOPLE, PROJECTS, STORE_PERSON_ID, toolById, personById, projectById,
   formatDate, formatDateTime, formatKr, timeAgo, daysSince, type ToolState,
 } from '@/lib/demo-verktyg/data';
-
-export function toolUrl(code: string) {
-  return `${window.location.origin}/demo/verktyg/v/${code}`;
-}
 
 export function ToolDrawer({ toolId, onClose }: { toolId: string; onClose: () => void }) {
   const { state, events, now, act } = useDemo();

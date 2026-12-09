@@ -6,10 +6,9 @@ import { useRouter } from 'next/navigation';
 import { QRCodeSVG } from 'qrcode.react';
 import { ScanQrCode, FolderKanban, CircleCheck, RotateCcw, Smartphone, ArrowLeftRight, Phone, Wrench, TriangleAlert } from 'lucide-react';
 import { useDemo } from './store';
-import { toolUrl } from './ToolDrawer';
-import { CATEGORIES, TOOLS, type Tool } from '@/lib/demo-verktyg/data';
+import { shelfTools, toolUrl } from './ui';
+import { type Tool } from '@/lib/demo-verktyg/data';
 
-const PREFERRED = ['Kapmaskin', 'Bilningshammare', 'Kärnborr', 'Luftrenare', 'Borrhammare', 'Sabelsåg'];
 const PHONE_HOME = '/demo/verktyg/mobil';
 
 export function AnstalldView() {
@@ -35,16 +34,8 @@ export function AnstalldView() {
     scanTimer.current = window.setTimeout(() => setScanning(null), 1100);
   };
 
-  // Three tools that are in the store room when the view opens, so scanning one shows "Ta ut".
-  const [examples] = useState<Tool[]>(() => {
-    const picked: Tool[] = [];
-    for (const cat of [...PREFERRED, ...CATEGORIES]) {
-      const t = TOOLS.find((x) => x.category === cat && state.get(x.id)?.status === 'forrad' && !picked.includes(x));
-      if (t) picked.push(t);
-      if (picked.length === 3) break;
-    }
-    return picked;
-  });
+  // Three tools that are in the store room when the view opens, so scanning one asks for a project.
+  const [examples] = useState<Tool[]>(() => shelfTools(state, 3));
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 grid grid-cols-1 lg:grid-cols-[380px_1fr] gap-10 items-start">
@@ -117,7 +108,7 @@ export function AnstalldView() {
         <div className="rounded-2xl bg-white border border-slate-200/80 p-5">
           <p className="text-[14px] font-semibold text-slate-900">Skanna ett verktyg direkt från skärmen</p>
           <p className="text-[13px] text-slate-500 mt-1 leading-relaxed">
-            <span className="hidden lg:inline">Klicka på en etikett så skannas den i mobilen till vänster. Välj projekt där och se den dyka upp hos ledningen.</span>
+            <span className="hidden lg:inline">Tryck på Skanna verktyg i mobilen till vänster, eller klicka på en etikett här. Välj sedan projekt i mobilen och se verktyget dyka upp hos ledningen.</span>
             <span className="lg:hidden">Så här ser etiketterna ut. Skanna en med mobilen, eller tryck på den, och se den dyka upp hos ledningen.</span>
           </p>
           <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">

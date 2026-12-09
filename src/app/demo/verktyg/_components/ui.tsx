@@ -5,9 +5,27 @@ import {
   ArrowLeftRight, PackageCheck, PackageOpen, Wrench, TriangleAlert, FolderKanban,
 } from 'lucide-react';
 import {
-  MANAGER_ID, STORE_PERSON_ID, personById, projectById, toolById, initials,
-  type Category, type DemoEvent, type ToolStatus,
+  CATEGORIES, MANAGER_ID, STORE_PERSON_ID, TOOLS, personById, projectById, toolById, initials,
+  type Category, type DemoEvent, type Tool, type ToolState, type ToolStatus,
 } from '@/lib/demo-verktyg/data';
+
+/** What a tool's QR label encodes: the tool page on the address the demo runs on. */
+export function toolUrl(code: string) {
+  return `${window.location.origin}/demo/verktyg/v/${code}`;
+}
+
+const SHOWCASE: Category[] = ['Kapmaskin', 'Bilningshammare', 'Kärnborr', 'Luftrenare', 'Borrhammare', 'Sabelsåg'];
+
+/** Tools in the store room, one per category, in an order that shows well in a demo. */
+export function shelfTools(state: Map<string, ToolState>, n: number): Tool[] {
+  const picked: Tool[] = [];
+  for (const cat of [...SHOWCASE, ...CATEGORIES]) {
+    const t = TOOLS.find((x) => x.category === cat && state.get(x.id)?.status === 'forrad' && !picked.includes(x));
+    if (t) picked.push(t);
+    if (picked.length === n) break;
+  }
+  return picked;
+}
 
 export const CATEGORY_ICON: Record<Category, React.ElementType> = {
   Rivningsrobot: Bot,
