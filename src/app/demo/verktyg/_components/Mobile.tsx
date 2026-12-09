@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  ScanQrCode, Camera, ChevronLeft, ChevronRight, Search, Phone, CircleCheck, PackageOpen, PackageCheck,
+  ScanQrCode, ChevronLeft, ChevronRight, Search, Phone, CircleCheck, PackageOpen, PackageCheck,
   ArrowLeftRight, FolderKanban, Wrench, LogOut, TriangleAlert,
 } from 'lucide-react';
 import { Logo } from '@/components/ui/Logo';
@@ -118,7 +118,9 @@ export function MobileHome() {
         >
           <ScanQrCode className="w-6 h-6" /> Skanna verktyg
         </button>
-        {scanOpen && <ScanPanel />}
+        {scanOpen ? <ScanPanel /> : (
+          <p className="mt-2 text-center text-[12.5px] text-slate-500">Skanna QR-koden och välj projekt, sen är det klart.</p>
+        )}
       </div>
 
       <section className="mt-7">
@@ -202,14 +204,27 @@ function ScanPanel() {
   const router = useRouter();
   const [num, setNum] = useState('');
   const [error, setError] = useState(false);
+  // Inside the phone frame on the desktop demo there is no camera; the labels next to it stand in for one.
+  const [embedded] = useState(() => window.self !== window.top);
   return (
     <div className="mt-3 rounded-2xl bg-white border border-slate-200 p-4 space-y-4">
-      <div className="flex gap-3">
-        <span className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0"><Camera className="w-5 h-5" /></span>
-        <p className="text-[13.5px] text-slate-600 leading-relaxed">
-          Öppna kameran i mobilen och rikta den mot QR-koden på verktyget. Verktyget öppnas direkt här, ingen app behövs.
+      <ol className="space-y-2.5">
+        {[
+          'Öppna kameran i mobilen och rikta den mot QR-koden på verktyget. Ingen app behövs.',
+          'Välj vilket projekt verktyget ska till.',
+          'Klart. Ledningen ser direkt att det står på dig.',
+        ].map((text, i) => (
+          <li key={text} className="flex gap-3 text-[13.5px] text-slate-600 leading-snug">
+            <span className="w-6 h-6 rounded-full bg-blue-50 text-blue-700 text-[12px] font-bold flex items-center justify-center shrink-0">{i + 1}</span>
+            <span className="pt-0.5">{text}</span>
+          </li>
+        ))}
+      </ol>
+      {embedded && (
+        <p className="rounded-xl bg-blue-50 px-3 py-2.5 text-[12.5px] text-blue-800 leading-snug">
+          I demon: klicka på en etikett till höger, så skannas den här i mobilen.
         </p>
-      </div>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -220,7 +235,7 @@ function ScanPanel() {
       >
         <label className="block text-[12.5px] font-semibold text-slate-500 mb-1.5" htmlFor="toolnum">Eller skriv numret på etiketten</label>
         <div className="flex gap-2">
-          <div className="flex-1 flex items-center h-12 rounded-xl border border-slate-200 bg-slate-50 focus-within:ring-2 focus-within:ring-blue-500/30 focus-within:border-blue-400">
+          <div className="flex-1 min-w-0 flex items-center h-12 rounded-xl border border-slate-200 bg-slate-50 focus-within:ring-2 focus-within:ring-blue-500/30 focus-within:border-blue-400">
             <span className="pl-3.5 text-[16px] font-semibold text-slate-400">SC-</span>
             <input
               id="toolnum"
@@ -231,7 +246,7 @@ function ScanPanel() {
               className="flex-1 min-w-0 h-full bg-transparent px-1 text-[16px] font-semibold tracking-wider focus:outline-none"
             />
           </div>
-          <button type="submit" className="px-5 h-12 rounded-xl bg-slate-900 text-white text-[15px] font-semibold cursor-pointer">Öppna</button>
+          <button type="submit" className="shrink-0 px-4 h-12 rounded-xl bg-slate-900 text-white text-[15px] font-semibold cursor-pointer">Öppna</button>
         </div>
         {error && <p className="text-[12.5px] text-red-600 mt-1.5">Hittar inget verktyg med det numret (SC-001 till SC-{String(TOOLS.length).padStart(3, '0')}).</p>}
       </form>
@@ -241,18 +256,21 @@ function ScanPanel() {
 
 /* ── Tool page (what a scanned QR code opens) ──────────────────────── */
 
+type Action = 'uttag' | 'overta' | 'byt' | 'hittad';
 type Flow =
   | { step: 'idle' }
-  | { step: 'project'; action: 'uttag' | 'overta' | 'byt' | 'hittad' }
+  | { step: 'project'; action: Action }
   | { step: 'person' }
   | { step: 'report' }
   | { step: 'done'; title: string; detail: string };
+
+const ACTION_ICON: Record<Action, React.ElementType> = { uttag: PackageOpen, hittad: PackageOpen, overta: ArrowLeftRight, byt: FolderKanban };
 
 export function MobileTool({ code }: { code: string }) {
   const { me, state, events, now, act } = useDemo();
   const tool = findToolByCode(decodeURIComponent(code));
   const [flow, setFlow] = useState<Flow>({ step: 'idle' });
-  const [projectId, setProjectId] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const back = { href: HOME, label: 'Mina verktyg' };
@@ -276,14 +294,28 @@ export function MobileTool({ code }: { code: string }) {
   const mineNow = s.status === 'ute' && s.holderId === me;
   const history = events.filter((e) => e.toolId === tool.id).slice(-4).reverse();
 
-  // The project the person is most likely on: where they already have tools, else their team.
-  const myProject =
-    TOOLS.map((t) => state.get(t.id)!).find((x) => x.holderId === me && x.projectId)?.projectId ??
-    PROJECTS.find((p) => p.active && p.team.includes(me))?.id ?? null;
+  // The person's projects, best guess first: where they have tools right now (latest first), their
+  // teams, then projects they lead. They are listed first and the first one is preselected.
+  const myProjects = Array.from(new Set([
+    ...TOOLS.map((t) => state.get(t.id)!)
+      .filter((x) => x.status === 'ute' && x.holderId === me && x.projectId)
+      .sort((a, b) => (b.since ?? 0) - (a.since ?? 0))
+      .map((x) => x.projectId!),
+    ...PROJECTS.filter((p) => p.team.includes(me)).map((p) => p.id),
+    ...PROJECTS.filter((p) => p.leaderId === me).map((p) => p.id),
+  ])).filter((id) => projectById.get(id)?.active);
+  const rank = (id: string) => (myProjects.includes(id) ? myProjects.indexOf(id) : myProjects.length);
 
-  const startProject = (action: 'uttag' | 'overta' | 'byt' | 'hittad') => {
-    setProjectId(action === 'byt' ? null : action === 'overta' ? s.projectId ?? myProject : myProject);
-    setFlow({ step: 'project', action });
+  // A tool in the store room opens straight on "which project?": scan, pick a project, done.
+  const direct = flow.step === 'idle' && s.status === 'forrad';
+  const action: Action | null = flow.step === 'project' ? flow.action : direct ? 'uttag' : null;
+  const currentProject = s.projectId && projectById.get(s.projectId)?.active ? s.projectId : null;
+  const suggested = action === 'byt' ? null : (action === 'overta' && currentProject) || myProjects[0] || null;
+  const projectId = picked ?? suggested;
+
+  const startProject = (next: Action) => {
+    setPicked(null);
+    setFlow({ step: 'project', action: next });
   };
 
   const run = async (input: Parameters<typeof act>[0], title: string, detail: string) => {
@@ -352,22 +384,25 @@ export function MobileTool({ code }: { code: string }) {
       </div>
 
       {/* Steps */}
-      {flow.step === 'project' && (
+      {action && (
         <div className="mt-5">
-          <h2 className="text-[16px] font-semibold text-slate-900 mb-2.5">{flow.action === 'byt' ? 'Vilket projekt flyttar den till?' : 'Till vilket projekt?'}</h2>
+          <h2 className="text-[16px] font-semibold text-slate-900 mb-2.5">
+            {action === 'byt' ? 'Vilket projekt flyttar den till?' : action === 'uttag' ? 'Vilket projekt ska den till?' : 'Till vilket projekt?'}
+          </h2>
           <ul className="space-y-2">
-            {PROJECTS.filter((p) => p.active && !(flow.action === 'byt' && p.id === s.projectId))
-              .sort((a, b) => Number(b.id === myProject) - Number(a.id === myProject))
+            {PROJECTS.filter((p) => p.active && !(action === 'byt' && p.id === s.projectId))
+              .sort((a, b) => rank(a.id) - rank(b.id))
               .map((p) => (
                 <li key={p.id}>
                   <button
-                    onClick={() => setProjectId(p.id)}
+                    onClick={() => setPicked(p.id)}
+                    aria-pressed={projectId === p.id}
                     className={`w-full flex items-center gap-3 p-3.5 rounded-2xl border text-left cursor-pointer ${projectId === p.id ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-500' : 'border-slate-200 bg-white'}`}
                   >
                     <ProjectTag projectId={p.id} className="text-[13px] px-2 py-1.5" />
                     <span className="flex-1 min-w-0">
                       <span className="block text-[15px] font-semibold text-slate-900 truncate">{p.name}</span>
-                      <span className="block text-[12.5px] text-slate-500">{p.place}{p.id === myProject ? ' · ditt projekt' : ''}</span>
+                      <span className="block text-[12.5px] text-slate-500">{p.place}{myProjects.includes(p.id) ? ' · ditt projekt' : ''}</span>
                     </span>
                     <span className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${projectId === p.id ? 'border-blue-600 bg-blue-600' : 'border-slate-300'}`}>
                       {projectId === p.id && <span className="w-2 h-2 rounded-full bg-white" />}
@@ -378,22 +413,30 @@ export function MobileTool({ code }: { code: string }) {
           </ul>
           <div className="sticky bottom-0 -mx-4 px-4 pt-3 pb-4 mt-3 bg-gradient-to-t from-slate-50 via-slate-50 to-slate-50/0 space-y-2">
             <BigButton
+              icon={ACTION_ICON[action]}
               disabled={!projectId || busy}
               onClick={() => {
                 if (!projectId) return;
                 const code = projectById.get(projectId)!.code;
-                if (flow.action === 'uttag' || flow.action === 'hittad') {
-                  run({ ...base, type: 'uttag', personId: me, projectId, fromId: null }, flow.action === 'hittad' ? 'Tack! Nu står den på dig' : 'Registrerat på dig', `${tool.name} · Projekt ${code}`);
-                } else if (flow.action === 'overta') {
+                // Pin the step: the registration shows up in the state at once, and the screen
+                // should stay put until the confirmation replaces it.
+                setFlow({ step: 'project', action });
+                if (action === 'uttag' || action === 'hittad') {
+                  run({ ...base, type: 'uttag', personId: me, projectId, fromId: null }, action === 'hittad' ? 'Tack! Nu står den på dig' : 'Registrerat på dig', `${tool.name} · Projekt ${code}`);
+                } else if (action === 'overta') {
                   run({ ...base, type: 'overlamning', personId: me, projectId, fromId: s.holderId }, 'Nu står den på dig', `Övertagen från ${first(s.holderId)} · Projekt ${code}`);
                 } else {
                   run({ ...base, type: 'byt_projekt', personId: me, projectId, fromId: null }, 'Projekt bytt', `${tool.name} · nu på ${code}`);
                 }
               }}
             >
-              {flow.action === 'byt' ? 'Flytta' : flow.action === 'overta' ? 'Ta över' : 'Ta ut'}{projectId ? ` till ${projectById.get(projectId)?.code}` : ''}
+              {action === 'byt' ? 'Flytta' : action === 'overta' ? 'Ta över' : 'Ta ut'}{projectId ? ` till ${projectById.get(projectId)?.code}` : ''}
             </BigButton>
-            <button onClick={() => setFlow({ step: 'idle' })} className="w-full h-11 text-[15px] font-medium text-slate-500 cursor-pointer">Avbryt</button>
+            {direct ? (
+              <Link href={HOME} className="flex items-center justify-center w-full h-11 text-[15px] font-medium text-slate-500">Avbryt</Link>
+            ) : (
+              <button onClick={() => setFlow({ step: 'idle' })} className="w-full h-11 text-[15px] font-medium text-slate-500 cursor-pointer">Avbryt</button>
+            )}
           </div>
         </div>
       )}
@@ -447,11 +490,8 @@ export function MobileTool({ code }: { code: string }) {
         </div>
       )}
 
-      {flow.step === 'idle' && (
+      {flow.step === 'idle' && !direct && (
         <div className="mt-5 space-y-2.5">
-          {s.status === 'forrad' && (
-            <BigButton icon={PackageOpen} onClick={() => startProject('uttag')}>Ta ut</BigButton>
-          )}
           {mineNow && (
             <>
               <BigButton icon={PackageCheck} disabled={busy} onClick={() => run({ ...base, type: 'retur', personId: null, projectId: null, fromId: me }, 'Tillbaka i förrådet', `${tool.name} · ${tool.code}`)}>
@@ -471,7 +511,7 @@ export function MobileTool({ code }: { code: string }) {
         </div>
       )}
 
-      {flow.step === 'idle' && history.length > 0 && (
+      {flow.step === 'idle' && !direct && history.length > 0 && (
         <section className="mt-7">
           <h2 className="text-[13px] font-semibold text-slate-500 uppercase tracking-wider mb-2">Senaste händelser</h2>
           <ul className="rounded-2xl bg-white border border-slate-200 divide-y divide-slate-100">

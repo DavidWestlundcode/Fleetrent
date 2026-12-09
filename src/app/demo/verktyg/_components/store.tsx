@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { buildSeedEvents, deriveState, type DemoEvent, type EventInput, type ToolState } from '@/lib/demo-verktyg/data';
+import { buildSeedEvents, deriveState, personById, type DemoEvent, type EventInput, type ToolState } from '@/lib/demo-verktyg/data';
 
 type Sync = 'connecting' | 'live' | 'local' | 'offline';
 
@@ -45,9 +45,12 @@ export function VerktygDemoProvider({ children }: { children: React.ReactNode })
   const [remote, setRemote] = useState<DemoEvent[]>([]);
   const [sync, setSync] = useState<Sync>('connecting');
   const [now, setNow] = useState(() => Date.now());
-  const [me, setMeState] = useState<string | null>(() =>
-    typeof window === 'undefined' ? null : window.localStorage.getItem(ME_KEY),
-  );
+  // Only a known person counts: a stale or edited value would otherwise break the phone pages.
+  const [me, setMeState] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const id = window.localStorage.getItem(ME_KEY);
+    return id && personById.has(id) ? id : null;
+  });
 
   const ownIds = useRef(new Set<string>());
   const knownIds = useRef<Set<string> | null>(null);
