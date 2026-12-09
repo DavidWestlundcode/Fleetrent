@@ -4,10 +4,16 @@ import { Redis } from '@upstash/redis';
 // Lazy-initialized — only created on first rateLimit() call, not at build time.
 let _redis: Redis | null | undefined;
 
+// Vercel stores a pasted value exactly as given, so a copy of Upstash's .env line can arrive wrapped
+// in quotes or with stray whitespace. Accept that instead of silently falling back to memory.
+function envValue(name: string): string | undefined {
+  return process.env[name]?.trim().replace(/^(["'])(.*)\1$/, '$2').trim() || undefined;
+}
+
 function getRedis(): Redis | null {
   if (_redis !== undefined) return _redis;
-  const url = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  const url = envValue('UPSTASH_REDIS_REST_URL');
+  const token = envValue('UPSTASH_REDIS_REST_TOKEN');
   if (url?.startsWith('https://') && token) {
     // Fail fast: a slow or unreachable Upstash must not hold up the request it guards. The
     // client's default is 5 retries with exponential backoff, about 4 s before it gives up.
@@ -18,6 +24,9 @@ function getRedis(): Redis | null {
       signal: () => AbortSignal.timeout(1500),
     });
   } else {
+    if (url || token) {
+      console.warn('[rate-limit] UPSTASH_REDIS_REST_URL/TOKEN are set but unusable (both are needed and the URL must start with https://), limits stay in memory');
+    }
     _redis = null;
   }
   return _redis;
