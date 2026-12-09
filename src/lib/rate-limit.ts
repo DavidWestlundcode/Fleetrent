@@ -9,26 +9,38 @@ function getRedis(): Redis | null {
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
   if (url?.startsWith('https://') && token) {
-    _redis = new Redis({ url, token });
+    // Fail fast: a slow or unreachable Upstash must not hold up the request it guards. The
+    // client's default is 5 retries with exponential backoff, about 4 s before it gives up.
+    _redis = new Redis({
+      url,
+      token,
+      retry: { retries: 1, backoff: () => 100 },
+      signal: () => AbortSignal.timeout(1500),
+    });
   } else {
     _redis = null;
   }
   return _redis;
 }
 
-// In-memory fallback (dev / missing env vars)
+// In-memory fallback (dev / missing env vars / Upstash unreachable)
 const memStore = new Map<string, { count: number; resetAt: number }>();
 
 export async function rateLimit(key: string, maxRequests: number, windowMs: number): Promise<boolean> {
   const redis = getRedis();
   if (redis) {
-    const now = Date.now();
-    const windowKey = `rl:${key}:${Math.floor(now / windowMs)}`;
-    const count = await redis.incr(windowKey);
-    if (count === 1) {
-      await redis.pexpire(windowKey, windowMs);
+    try {
+      const windowKey = `rl:${key}:${Math.floor(Date.now() / windowMs)}`;
+      const count = await redis.incr(windowKey);
+      if (count === 1) {
+        await redis.pexpire(windowKey, windowMs);
+      }
+      return count <= maxRequests;
+    } catch (err) {
+      // Upstash down, archived or misconfigured: the limiter must never take a feature down
+      // (Fortnox, Zigned, user admin…). Count in this instance's memory instead.
+      console.error('[rate-limit] Upstash unreachable, using in-memory limit:', err instanceof Error ? err.message : err);
     }
-    return count <= maxRequests;
   }
 
   // In-memory fallback
@@ -41,6 +53,22 @@ export async function rateLimit(key: string, maxRequests: number, windowMs: numb
   if (record.count >= maxRequests) return false;
   record.count++;
   return true;
+}
+
+/**
+ * Upstash archives a free database after 14 days without a single command, and the limiter only
+ * touches it when a limited action runs (Fortnox, Zigned, AI…), which can be rare. A daily cron
+ * (/api/cron/upstash-keepalive) calls this to write one key so the database stays active.
+ */
+export async function keepUpstashAlive(): Promise<{ ok: boolean; detail: string }> {
+  const redis = getRedis();
+  if (!redis) return { ok: false, detail: 'UPSTASH_REDIS_REST_URL/TOKEN missing or not an https:// URL' };
+  try {
+    await redis.set('fleetos:keepalive', new Date().toISOString());
+    return { ok: true, detail: 'ok' };
+  } catch (err) {
+    return { ok: false, detail: err instanceof Error ? err.message : String(err) };
+  }
 }
 
 export function getClientIp(req: NextRequest): string {
