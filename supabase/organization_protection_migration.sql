@@ -73,5 +73,27 @@ CREATE TRIGGER protect_org_fields_trigger
   FOR EACH ROW EXECUTE FUNCTION protect_org_fields();
 
 
+-- 3. Loggen får inte hindra att ett (upplåst) företag tas bort.
+--    audit_log.actor_organization_id ("agerade från företag") pekade på
+--    organizations utan ON DELETE, så en enda loggrad stoppade borttagningen.
+--    Nu blir fältet tomt i stället; loggraden ligger kvar.
+DO $$
+DECLARE
+  v_con TEXT;
+BEGIN
+  SELECT c.conname INTO v_con
+    FROM pg_constraint c
+    JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
+   WHERE c.conrelid = 'public.audit_log'::regclass AND c.contype = 'f'
+     AND a.attname = 'actor_organization_id';
+  IF v_con IS NOT NULL THEN
+    EXECUTE format('ALTER TABLE audit_log DROP CONSTRAINT %I', v_con);
+  END IF;
+  ALTER TABLE audit_log
+    ADD CONSTRAINT audit_log_actor_organization_id_fkey
+    FOREIGN KEY (actor_organization_id) REFERENCES organizations(id) ON DELETE SET NULL;
+END $$;
+
+
 -- VERIFIERING: alla företag ska ha delete_protected = true
 SELECT name, delete_protected FROM organizations ORDER BY created_at;
