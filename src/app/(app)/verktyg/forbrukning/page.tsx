@@ -76,7 +76,7 @@ export default function ForbrukningPage() {
               </button>
             ))}
             {manage && (
-              <Link href="/verktyg/installningar" className="ml-auto inline-flex items-center gap-1.5 text-[12.5px] font-medium text-slate-500 hover:text-slate-800">
+              <Link href="/settings?tab=verktyg" className="ml-auto inline-flex items-center gap-1.5 text-[12.5px] font-medium text-slate-500 hover:text-slate-800">
                 <Bell className="w-3.5 h-3.5" /> Vem får beställningsnotisen?
               </Link>
             )}

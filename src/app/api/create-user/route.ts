@@ -31,6 +31,11 @@ export async function POST(request: NextRequest) {
 
     const { data: org } = await admin.from('organizations').select('max_users').eq('id', profile.organization_id).single();
     const maxUsers = (org?.max_users as number | null) ?? 5;
+    // A company with only FleetOS Verktyg has no sales staff: new accounts start as
+    // technicians, the least access there. Read on its own so a failure keeps 'saljare'.
+    const { data: orgProducts } = await admin.from('organizations').select('products').eq('id', profile.organization_id).maybeSingle();
+    const productList = orgProducts?.products as string[] | null | undefined;
+    const newRole = productList?.length && !productList.includes('uthyrning') ? 'tekniker' : 'saljare';
     const { count: memberCount } = await admin
       .from('organization_members')
       .select('user_id', { count: 'exact', head: true })
@@ -59,7 +64,7 @@ export async function POST(request: NextRequest) {
       id: newUser.user.id,
       organization_id: profile.organization_id,
       full_name: fullName || '',
-      role: 'saljare',
+      role: newRole,
     });
 
     // Defensive — the handle_new_user trigger already grants membership from

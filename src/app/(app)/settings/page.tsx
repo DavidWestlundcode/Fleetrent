@@ -1,6 +1,7 @@
 ﻿'use client';
 import { useState, useEffect, useCallback } from 'react';
-import { Save, User, Building2, Globe, Mail, Loader2, CheckCircle2, XCircle, Link2, Link2Off, Shield, Phone, Pencil, Lock } from 'lucide-react';
+import { Save, User, Building2, Globe, Mail, Loader2, CheckCircle2, XCircle, Link2, Link2Off, Shield, Phone, Pencil, Lock, Wrench, Users } from 'lucide-react';
+import Link from 'next/link';
 import Header from '@/components/layout/Header';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { createClient } from '@/lib/supabase/client';
@@ -9,13 +10,15 @@ import { Suspense } from 'react';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
 import { useStore } from '@/store';
 import { useProducts } from '@/lib/products';
+import { FortnoxProjectImport, VerktygDataCard, VerktygSettings } from '@/components/verktyg/settings';
 
 const inputClass = 'w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white';
 
 const TABS = [
   { id: 'profile', label: 'Min profil', icon: User },
   { id: 'company', label: 'Företagsinformation', icon: Building2 },
-  { id: 'users', label: 'Användare', icon: User },
+  { id: 'users', label: 'Användare', icon: Users },
+  { id: 'verktyg', label: 'Verktyg', icon: Wrench },
   { id: 'integrations', label: 'Integrationer', icon: Globe },
 ] as const;
 
@@ -29,7 +32,7 @@ const ROLE_LABELS: Record<string, string> = {
   tekniker: 'Tekniker',
 };
 
-function FortnoxCard() {
+function FortnoxCard({ rental, verktyg, canImportProjects }: { rental: boolean; verktyg: boolean; canImportProjects: boolean }) {
   const searchParams = useSearchParams();
   const [status, setStatus] = useState<'loading' | 'connected' | 'disconnected'>('loading');
   const [connectedAt, setConnectedAt] = useState<string | null>(null);
@@ -73,7 +76,13 @@ function FortnoxCard() {
           </div>
           <div>
             <p className="text-sm font-semibold text-slate-800">Fortnox</p>
-            <p className="text-xs text-slate-500">Skapa ordrar automatiskt i Fortnox vid fakturering</p>
+            <p className="text-xs text-slate-500">
+              {rental && verktyg
+                ? 'Ordrar vid fakturering och projekt till verktygsregistret'
+                : verktyg
+                  ? 'Hämta projekt från Fortnox till verktygsregistret'
+                  : 'Skapa ordrar automatiskt i Fortnox vid fakturering'}
+            </p>
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -110,6 +119,7 @@ function FortnoxCard() {
           Ansluten {new Date(connectedAt).toLocaleDateString('sv-SE', { dateStyle: 'long' })}
         </p>
       )}
+      {status === 'connected' && verktyg && <FortnoxProjectImport canImport={canImportProjects} />}
       {feedback && (
         <div className={`mt-3 flex items-center gap-2 text-xs px-3 py-2 rounded-lg ${
           feedback.type === 'success' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'
@@ -121,7 +131,9 @@ function FortnoxCard() {
       <ConfirmDialog
         open={showDisconnectConfirm}
         title="Koppla bort Fortnox"
-        message="Koppla bort Fortnox-integrationen? Ordrar kommer inte längre skickas dit automatiskt."
+        message={rental
+          ? 'Koppla bort Fortnox-integrationen? Ordrar kommer inte längre skickas dit automatiskt.'
+          : 'Koppla bort Fortnox-integrationen? Projekt som redan hämtats ligger kvar.'}
         confirmLabel="Koppla bort"
         onConfirm={handleDisconnect}
         onCancel={() => setShowDisconnectConfirm(false)}
@@ -147,7 +159,11 @@ type Member = {
 };
 
 function SettingsInner() {
-  const [activeTab, setActiveTab] = useState<Tab>('profile');
+  const searchParams = useSearchParams();
+  const [activeTab, setActiveTab] = useState<Tab>(() => {
+    const t = searchParams.get('tab');
+    return TABS.some((x) => x.id === t) ? (t as Tab) : 'profile';
+  });
   const [currentUser, setCurrentUser] = useState<SupabaseUser | null>(null);
   const [orgId, setOrgId] = useState<string | null>(null);
   const [orgLoading, setOrgLoading] = useState(true);
@@ -160,6 +176,8 @@ function SettingsInner() {
   const [editMemberName, setEditMemberName] = useState('');
   const [editMemberRole, setEditMemberRole] = useState('saljare');
   const hasVerktyg = useProducts((s) => s.products.includes('verktyg'));
+  const hasRental = useProducts((s) => s.products.includes('uthyrning'));
+  const superAdmin = useProducts((s) => s.superAdmin);
   const [editMemberSaving, setEditMemberSaving] = useState(false);
   const [editMemberError, setEditMemberError] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
@@ -193,6 +211,8 @@ function SettingsInner() {
 
   const { userId, maxUsers } = useStore();
   const isAdmin = currentUserRole === 'admin';
+  const canManageVerktyg = superAdmin || isAdmin || currentUserRole === 'forrad';
+  const tabs = TABS.filter((t) => t.id !== 'verktyg' || hasVerktyg);
   const atUserLimit = members.length >= maxUsers;
 
   const [org, setOrg] = useState<OrgForm>({
@@ -204,12 +224,6 @@ function SettingsInner() {
     postalCity: '',
     standardTerms: '',
   });
-
-  const searchParams = useSearchParams();
-
-  useEffect(() => {
-    if (searchParams.get('tab') === 'integrations') setActiveTab('integrations');
-  }, [searchParams]);
 
   // organization_members and profiles don't share a direct FK (both point to
   // auth.users independently), so this can't be embedded in one query — fetch
@@ -478,16 +492,16 @@ function SettingsInner() {
     <div className="flex flex-col flex-1 overflow-auto">
       <Header title="Inställningar" />
 
-      <div className="flex-1 p-6">
-        <div className="flex gap-6 max-w-5xl mx-auto">
+      <div className="flex-1 p-3 sm:p-6">
+        <div className="flex flex-col md:flex-row gap-4 md:gap-6 max-w-5xl mx-auto">
           {/* Sidebar Nav */}
-          <div className="w-48 shrink-0">
-            <nav className="space-y-1">
-              {TABS.map(({ id, label, icon: Icon }) => (
+          <div className="md:w-48 shrink-0">
+            <nav className="flex md:block gap-1 md:space-y-1 overflow-x-auto -mx-3 px-3 md:mx-0 md:px-0">
+              {tabs.map(({ id, label, icon: Icon }) => (
                 <button
                   key={id}
                   onClick={() => setActiveTab(id)}
-                  className={`flex items-center gap-2.5 w-full px-3 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+                  className={`flex items-center gap-2.5 shrink-0 md:w-full whitespace-nowrap px-3 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
                     activeTab === id ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-100'
                   }`}
                 >
@@ -499,7 +513,7 @@ function SettingsInner() {
           </div>
 
           {/* Content */}
-          <div className="flex-1 space-y-6">
+          <div className="flex-1 min-w-0 space-y-6">
 
             {/* ---- MIN PROFIL ---- */}
             {activeTab === 'profile' && (
@@ -542,6 +556,7 @@ function SettingsInner() {
                       />
                     </div>
                   </div>
+                  {hasRental && (
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1.5">Kostnadsställe (Fortnox)</label>
                     <input
@@ -553,6 +568,7 @@ function SettingsInner() {
                     />
                     <p className="text-xs text-slate-400 mt-1">Sätts automatiskt på Fortnox-order du skickar in.</p>
                   </div>
+                  )}
                   <div className="flex items-center gap-3 pt-2">
                     <button
                       type="submit"
@@ -614,6 +630,7 @@ function SettingsInner() {
                         <input disabled={!isAdmin} value={org.postalCity} onChange={(e) => setField('postalCity', e.target.value)} className={inputClass} placeholder="141 50 Huddinge" />
                       </div>
                     </div>
+                    {hasRental && (
                     <div className="mt-4">
                       <label className="block text-xs font-medium text-slate-600 mb-1.5">Standardvillkor</label>
                       <textarea
@@ -625,6 +642,10 @@ function SettingsInner() {
                         placeholder="Era standardvillkor för maskinuthyrning..."
                       />
                     </div>
+                    )}
+                    {hasVerktyg && (
+                      <p className="mt-4 text-xs text-slate-400">Företagsnamnet står på QR-etiketterna till verktygen.</p>
+                    )}
                     {saveError && (
                       <div className="mt-3 flex items-center gap-2 text-sm text-red-600 bg-red-50 border border-red-200 px-3 py-2 rounded-lg">
                         <XCircle className="w-4 h-4 shrink-0" /> {saveError}
@@ -682,8 +703,8 @@ function SettingsInner() {
                                   className={`${inputClass} w-40`}
                                 >
                                   <option value="admin">Admin</option>
-                                  <option value="saljare">Säljare</option>
-                                  <option value="verkstad">Verkstad</option>
+                                  {(hasRental || editMemberRole === 'saljare') && <option value="saljare">Säljare</option>}
+                                  {(hasRental || editMemberRole === 'verkstad') && <option value="verkstad">Verkstad</option>}
                                   {(hasVerktyg || editMemberRole === 'forrad') && <option value="forrad">Förråd (verktyg)</option>}
                                   {(hasVerktyg || editMemberRole === 'tekniker') && <option value="tekniker">Tekniker (verktyg)</option>}
                                 </select>
@@ -755,6 +776,18 @@ function SettingsInner() {
                     </div>
                   )}
                 </div>
+
+                {isAdmin && hasVerktyg && (
+                  <div className="flex gap-3 bg-blue-50/60 border border-blue-100 rounded-2xl p-4 text-sm text-slate-600">
+                    <Wrench className="w-4 h-4 mt-0.5 shrink-0 text-blue-600" aria-hidden />
+                    <p>
+                      Tekniker och förrådspersonal lägger du enklast till under{' '}
+                      <Link href="/verktyg/personal" className="font-medium text-blue-700 hover:underline">Verktyg → Personal</Link>.
+                      Där kopplas inloggningen till personen, så att uttag och verktyg registreras på rätt namn.
+                      {!hasRental && ' Nya användare här får rollen Tekniker, som du kan ändra.'}
+                    </p>
+                  </div>
+                )}
 
                 {isAdmin && (
                 <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6">
@@ -896,6 +929,9 @@ function SettingsInner() {
               </div>
             )}
 
+            {/* ---- VERKTYG ---- */}
+            {activeTab === 'verktyg' && hasVerktyg && <VerktygSettings />}
+
             {/* ---- INTEGRATIONER ---- */}
             {activeTab === 'integrations' && (
               <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6">
@@ -903,10 +939,13 @@ function SettingsInner() {
                 <p className="text-sm text-slate-500 mb-6">Anslut FleetOS till externa system</p>
                 <div className="space-y-4">
                   <Suspense fallback={<div className="h-20 bg-slate-50 rounded-xl animate-pulse" />}>
-                    <FortnoxCard />
+                    <FortnoxCard rental={hasRental} verktyg={hasVerktyg} canImportProjects={canManageVerktyg} />
                   </Suspense>
 
+                  {hasVerktyg && <VerktygDataCard canImport={canManageVerktyg} />}
+
                   {/* Serviceprotokoll */}
+                  {hasRental && (
                   <div className="border border-slate-200/80 rounded-2xl shadow-sm p-5 space-y-4">
                     <div className="flex items-center justify-between">
                       <div>
@@ -988,6 +1027,7 @@ function SettingsInner() {
                     <p className="text-xs text-slate-400">Synkas automatiskt var 30:e minut.</p>
 
                   </div>
+                  )}
                 </div>
               </div>
             )}

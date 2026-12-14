@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
   LayoutDashboard, Truck, Users, FileText, Tag, Package, BarChart3, Settings, LogOut, X,
-  Wrench, Warehouse, Car, FolderKanban, History, QrCode, SlidersHorizontal, Boxes,
+  Wrench, Warehouse, Car, FolderKanban, History, QrCode, Boxes,
 } from 'lucide-react';
 import { Logo } from '@/components/ui/Logo';
 import { createClient } from '@/lib/supabase/client';
@@ -46,8 +46,11 @@ const verktygItems: NavItem[] = [
   { href: '/verktyg/personal', icon: Users, label: 'Personal' },
   { href: '/verktyg/handelser', icon: History, label: 'Händelser' },
   { href: '/verktyg/etiketter', icon: QrCode, label: 'QR-etiketter', managersOnly: true },
-  { href: '/verktyg/installningar', icon: SlidersHorizontal, label: 'Inställningar', managersOnly: true },
 ];
+
+// One settings page for the whole company (profile, company details, users, integrations and
+// the tool register's own tab). Rental already lists it; a tools-only company gets it here.
+const settingsItem: NavItem = { href: '/settings', icon: Settings, label: 'Inställningar' };
 
 export default function Sidebar() {
   const pathname = usePathname();
@@ -89,7 +92,7 @@ export default function Sidebar() {
     ...(rental ? [{ title: null, items: navItems }] : []),
     ...(tools ? [{
       title: rental ? 'Verktyg' : null,
-      items: verktygItems.filter((i) => !i.managersOnly || manager),
+      items: [...verktygItems.filter((i) => !i.managersOnly || manager), ...(rental ? [] : [settingsItem])],
     }] : []),
   ];
 

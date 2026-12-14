@@ -32,6 +32,11 @@ export async function POST(request: NextRequest) {
 
     const { data: org } = await admin.from('organizations').select('max_users').eq('id', profile.organization_id).single();
     const maxUsers = (org?.max_users as number | null) ?? 5;
+    // A company with only FleetOS Verktyg has no sales staff: new accounts start as
+    // technicians, the least access there. Read on its own so a failure keeps 'saljare'.
+    const { data: orgProducts } = await admin.from('organizations').select('products').eq('id', profile.organization_id).maybeSingle();
+    const productList = orgProducts?.products as string[] | null | undefined;
+    const newRole = productList?.length && !productList.includes('uthyrning') ? 'tekniker' : 'saljare';
     const { count: memberCount } = await admin
       .from('organization_members')
       .select('user_id', { count: 'exact', head: true })
@@ -76,7 +81,7 @@ export async function POST(request: NextRequest) {
       email,
       email_confirm: true,
       // Include role in metadata so the DB trigger sets it correctly on profile creation
-      user_metadata: { organization_id: profile.organization_id, role: 'saljare' },
+      user_metadata: { organization_id: profile.organization_id, role: newRole },
     });
     if (createErr) throw createErr;
     const userId = created.user.id;
@@ -85,7 +90,7 @@ export async function POST(request: NextRequest) {
       id: userId,
       organization_id: profile.organization_id,
       full_name: '',
-      role: 'saljare',
+      role: newRole,
     });
     if (upsertErr) throw new Error(`Kunde inte sätta roll på inbjuden användare: ${upsertErr.message}`);
 
