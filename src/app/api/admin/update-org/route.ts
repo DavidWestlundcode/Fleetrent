@@ -12,14 +12,22 @@ export async function POST(req: NextRequest) {
   const { data: profile } = await admin.from('profiles').select('is_super_admin, organization_id').eq('id', user.id).single();
   if (!profile?.is_super_admin) return NextResponse.json({ error: 'Ej behörig' }, { status: 403 });
 
-  const { orgId, plan, max_users, max_machines } = await req.json();
+  const { orgId, plan, max_users, max_machines, products } = await req.json();
   if (!orgId) return NextResponse.json({ error: 'orgId saknas' }, { status: 400 });
+
+  // products (FleetOS Verktyg) is only sent once the column exists; left untouched otherwise.
+  const update: Record<string, unknown> = { plan, max_users, max_machines };
+  if (products !== undefined) {
+    const valid = Array.isArray(products) && products.length > 0 && products.every((p) => p === 'uthyrning' || p === 'verktyg');
+    if (!valid) return NextResponse.json({ error: 'Ogiltiga produkter' }, { status: 400 });
+    update.products = Array.from(new Set(products as string[]));
+  }
 
   const { data: before } = await admin.from('organizations').select('plan, max_users, max_machines').eq('id', orgId).single();
 
   const { error } = await admin
     .from('organizations')
-    .update({ plan, max_users, max_machines })
+    .update(update)
     .eq('id', orgId);
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
@@ -31,7 +39,7 @@ export async function POST(req: NextRequest) {
     action: 'admin.update_org',
     targetTable: 'organizations',
     targetId: orgId,
-    metadata: { before, after: { plan, max_users, max_machines } },
+    metadata: { before, after: update },
   });
 
   return NextResponse.json({ ok: true });

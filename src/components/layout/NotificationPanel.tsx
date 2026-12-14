@@ -5,6 +5,9 @@ import { X, AlertTriangle, Clock, Calendar, Wrench, AlertCircle, FileCheck } fro
 import { useStore } from '@/store';
 import { getDismissed, dismissNotification, pruneDismissed } from '@/lib/notificationDismissals';
 import { needsPartialInvoice } from '@/lib/utils';
+import { useProducts } from '@/lib/products';
+import { useVerktyg } from '@/lib/verktyg/store';
+import { canManage } from '@/lib/verktyg/types';
 
 type NotifType = 'error' | 'warning' | 'info' | 'success';
 
@@ -190,13 +193,58 @@ function computeNotifications(
   return notifs.sort((a, b) => order[a.type] - order[b.type]);
 }
 
+/** FleetOS Verktyg: what the store room and admins need to act on. */
+function computeVerktygNotifications(v: ReturnType<typeof useVerktyg.getState>): Notification[] {
+  if (v.status !== 'ready' || !canManage(v.role, v.superAdmin)) return [];
+  const notifs: Notification[] = [];
+  for (const t of v.tools) {
+    if (t.status === 'saknas') {
+      notifs.push({
+        id: `vk-saknas-${t.id}`,
+        type: 'error',
+        title: `Saknas: ${t.number} ${t.name}`,
+        desc: 'Markerat som saknat',
+        href: '/verktyg/lista?status=saknas',
+      });
+    }
+    if (t.damageNote) {
+      notifs.push({
+        id: `vk-skada-${t.id}-${t.damageAt ?? 0}`,
+        type: 'warning',
+        title: `Skadeanmälan: ${t.number} ${t.name}`,
+        desc: t.damageNote.length > 90 ? `${t.damageNote.slice(0, 90)}…` : t.damageNote,
+        href: '/verktyg/lista?status=skada',
+      });
+    }
+  }
+  for (const c of v.consumables) {
+    if (c.reorderLevel > 0 && c.stock <= c.reorderLevel) {
+      notifs.push({
+        id: `vk-bestall-${c.id}`,
+        type: 'warning',
+        title: `Dags att beställa: ${c.name}`,
+        desc: `${c.stock.toLocaleString('sv-SE')} ${c.unit} kvar, gränsen är ${c.reorderLevel.toLocaleString('sv-SE')}`,
+        href: '/verktyg/forbrukning',
+      });
+    }
+  }
+  return notifs;
+}
+
 export function useNotifications() {
   const { orders, machines, customers } = useStore();
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
+  const hasVerktyg = useProducts((s) => s.products.includes('verktyg'));
+  const verktyg = useVerktyg();
 
   useEffect(() => { setDismissed(getDismissed()); }, []);
+  // The tool register is loaded by its own pages; load it here too so the bell works everywhere.
+  useEffect(() => { if (hasVerktyg) void useVerktyg.getState().init(); }, [hasVerktyg]);
 
-  const all = computeNotifications(orders, machines, customers);
+  const rental = computeNotifications(orders, machines, customers);
+  const tools = hasVerktyg ? computeVerktygNotifications(verktyg) : [];
+  const order: Record<NotifType, number> = { error: 0, warning: 1, info: 2, success: 3 };
+  const all = tools.length ? [...rental, ...tools].sort((a, b) => order[a.type] - order[b.type]) : rental;
 
   useEffect(() => {
     pruneDismissed(new Set(all.map((n) => n.id)));

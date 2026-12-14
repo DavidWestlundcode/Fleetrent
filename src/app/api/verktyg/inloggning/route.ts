@@ -1,0 +1,268 @@
+import { createAdminClient } from '@/lib/supabase/admin';
+import { createClient } from '@/lib/supabase/server';
+import { NextResponse, type NextRequest } from 'next/server';
+import { Resend } from 'resend';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { LIMITS } from '@/lib/rate-limit';
+import { logAuditEvent } from '@/lib/audit-log';
+
+// FleetOS Verktyg: logins for the people in the tool register.
+//   POST  { personId, email, role }  → create (or grant) an account and link it to the person
+//   POST  { personId, resend: true } → email a new "choose your password" link
+//   PATCH { userId, role }           → change a linked account's role
+// Admins only. The person row is linked with the service-role client so the
+// link can't point at an account outside the organization.
+
+const ROLES = ['tekniker', 'forrad', 'admin'] as const;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+type Caller = { userId: string; email: string; name: string; orgId: string };
+
+async function authorize(): Promise<Caller | NextResponse> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: 'Ej inloggad' }, { status: 401 });
+  if (!await LIMITS.userAdmin(user.id)) {
+    return NextResponse.json({ error: 'För många förfrågningar. Försök igen om en minut.' }, { status: 429 });
+  }
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('organization_id, role, full_name, is_super_admin')
+    .eq('id', user.id)
+    .single();
+  if (!profile?.organization_id) return NextResponse.json({ error: 'Ingen organisation' }, { status: 400 });
+  if (profile.role !== 'admin' && !profile.is_super_admin) {
+    return NextResponse.json({ error: 'Endast admins kan hantera inloggningar' }, { status: 403 });
+  }
+  return {
+    userId: user.id,
+    email: user.email ?? '',
+    name: (profile.full_name as string) || user.email || 'En kollega',
+    orgId: profile.organization_id as string,
+  };
+}
+
+async function sendPasswordLink(admin: SupabaseClient, opts: { email: string; origin: string; orgName: string; inviter: string; personName: string; isNew: boolean }) {
+  const { data: linkData, error: linkErr } = await admin.auth.admin.generateLink({
+    type: 'recovery',
+    email: opts.email,
+    options: { redirectTo: `${opts.origin}/auth/reset-password` },
+  });
+  if (linkErr) throw linkErr;
+  const hashedToken = linkData?.properties?.hashed_token;
+  if (!hashedToken) throw new Error('Kunde inte skapa länken');
+  const link = `${opts.origin}/auth/confirm?token_hash=${encodeURIComponent(hashedToken)}&type=recovery`;
+
+  let emailSent = false;
+  const apiKey = process.env.RESEND_API_KEY;
+  if (apiKey) {
+    const resend = new Resend(apiKey);
+    const hello = opts.personName ? `Hej ${opts.personName.split(' ')[0]}!` : 'Hej!';
+    const { error } = await resend.emails.send({
+      from: 'FleetOS <inbjudan@fleetos.se>',
+      to: opts.email,
+      subject: opts.isNew
+        ? `Ditt konto i ${opts.orgName}s verktygsregister`
+        : `Ny inloggningslänk till ${opts.orgName}s verktygsregister`,
+      text: [
+        hello,
+        '',
+        opts.isNew
+          ? `${opts.inviter} har lagt upp ett konto åt dig i ${opts.orgName}s verktygsregister på FleetOS.`
+          : `${opts.inviter} har skickat en ny inloggningslänk till dig.`,
+        'Med kontot scannar du QR-koden på verktygen för att ta ut, lämna tillbaka och lämna över dem.',
+        '',
+        'Klicka på länken och välj ett lösenord:',
+        link,
+        '',
+        `Sedan loggar du in på ${opts.origin}/mobil med din e-post (${opts.email}) och lösenordet.`,
+        'Spara gärna sidan på hemskärmen på telefonen.',
+        '',
+        'Fungerar inte länken längre? Be förrådet skicka en ny.',
+      ].join('\n'),
+    });
+    if (error) console.error('[verktyg/inloggning] Failed to send email:', error);
+    else emailSent = true;
+  }
+  return { link, emailSent };
+}
+
+async function findUserByEmail(admin: SupabaseClient, email: string) {
+  const target = email.toLowerCase();
+  for (let page = 1; page <= 20; page++) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) throw error;
+    const hit = data.users.find((u) => (u.email ?? '').toLowerCase() === target);
+    if (hit) return hit;
+    if (data.users.length < 1000) return null;
+  }
+  return null;
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const caller = await authorize();
+    if (caller instanceof NextResponse) return caller;
+    const body = await request.json().catch(() => ({}));
+    const personId = typeof body.personId === 'string' ? body.personId : '';
+    if (!personId) return NextResponse.json({ error: 'Välj en person' }, { status: 400 });
+
+    const admin = createAdminClient();
+    const origin = request.nextUrl.origin;
+    const { data: person } = await admin
+      .from('tool_people')
+      .select('id, name, email, user_id, active')
+      .eq('id', personId)
+      .eq('organization_id', caller.orgId)
+      .maybeSingle();
+    if (!person) return NextResponse.json({ error: 'Personen hittades inte' }, { status: 404 });
+    const { data: org } = await admin.from('organizations').select('name, max_users').eq('id', caller.orgId).single();
+    const orgName = (org?.name as string) || 'företagets';
+
+    // ── Resend a password link to an already linked account ──
+    if (body.resend) {
+      if (!person.user_id) return NextResponse.json({ error: 'Personen har ingen inloggning än' }, { status: 400 });
+      const { data: u } = await admin.auth.admin.getUserById(person.user_id as string);
+      const email = u?.user?.email;
+      if (!email) return NextResponse.json({ error: 'Kontot saknar e-post' }, { status: 400 });
+      const sent = await sendPasswordLink(admin, { email, origin, orgName, inviter: caller.name, personName: person.name as string, isNew: false });
+      logAuditEvent(admin, {
+        organizationId: caller.orgId, actorUserId: caller.userId, action: 'verktyg.login_resend',
+        targetTable: 'tool_people', targetId: personId, metadata: { email },
+      });
+      return NextResponse.json({ success: true, ...sent });
+    }
+
+    // ── Create or grant a login ──
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const role = ROLES.includes(body.role) ? (body.role as (typeof ROLES)[number]) : 'tekniker';
+    if (!EMAIL_RE.test(email)) return NextResponse.json({ error: 'Skriv en giltig e-postadress' }, { status: 400 });
+    if (!person.active) return NextResponse.json({ error: 'Personen är inaktiverad' }, { status: 400 });
+    if (person.user_id) return NextResponse.json({ error: 'Personen har redan en inloggning' }, { status: 400 });
+
+    const maxUsers = (org?.max_users as number | null) ?? 5;
+    const existing = await findUserByEmail(admin, email);
+
+    let userId: string;
+    let grantedExisting = false;
+    if (existing) {
+      const { data: membership } = await admin
+        .from('organization_members').select('user_id')
+        .eq('user_id', existing.id).eq('organization_id', caller.orgId).maybeSingle();
+      if (!membership) {
+        const { count } = await admin.from('organization_members')
+          .select('user_id', { count: 'exact', head: true }).eq('organization_id', caller.orgId);
+        if ((count ?? 0) >= maxUsers) {
+          return NextResponse.json({ error: `Ni har nått gränsen på ${maxUsers} användare. Kontakta oss för att utöka.` }, { status: 403 });
+        }
+        // Existing account: grant access to this organization only. Their own
+        // profile (active org, role, name) is left exactly as it is.
+        const { error: memberErr } = await admin.from('organization_members').upsert(
+          { user_id: existing.id, organization_id: caller.orgId },
+          { onConflict: 'user_id,organization_id', ignoreDuplicates: true },
+        );
+        if (memberErr) throw new Error(`Kunde inte ge åtkomst: ${memberErr.message}`);
+      }
+      userId = existing.id;
+      grantedExisting = true;
+    } else {
+      const { count } = await admin.from('organization_members')
+        .select('user_id', { count: 'exact', head: true }).eq('organization_id', caller.orgId);
+      if ((count ?? 0) >= maxUsers) {
+        return NextResponse.json({ error: `Ni har nått gränsen på ${maxUsers} användare. Kontakta oss för att utöka.` }, { status: 403 });
+      }
+      const { data: created, error: createErr } = await admin.auth.admin.createUser({
+        email,
+        email_confirm: true,
+        user_metadata: { organization_id: caller.orgId, role, full_name: person.name },
+      });
+      if (createErr || !created?.user) throw createErr ?? new Error('Kunde inte skapa kontot');
+      userId = created.user.id;
+      const { error: profErr } = await admin.from('profiles').upsert({
+        id: userId, organization_id: caller.orgId, full_name: person.name, role,
+      });
+      if (profErr) throw new Error(`Kunde inte spara rollen: ${profErr.message}`);
+      const { error: memberErr } = await admin.from('organization_members').upsert(
+        { user_id: userId, organization_id: caller.orgId },
+        { onConflict: 'user_id,organization_id', ignoreDuplicates: true },
+      );
+      if (memberErr) console.error('[verktyg/inloggning] organization_members:', memberErr.message);
+    }
+
+    const { data: linked, error: linkErr } = await admin
+      .from('tool_people')
+      .update({ user_id: userId, email: (person.email as string) || email })
+      .eq('id', personId)
+      .eq('organization_id', caller.orgId)
+      .select('*')
+      .single();
+    if (linkErr) {
+      if (linkErr.code === '23505') return NextResponse.json({ error: 'Det kontot är redan kopplat till en annan person.' }, { status: 409 });
+      throw linkErr;
+    }
+
+    const sent = grantedExisting
+      ? { link: null, emailSent: false }
+      : await sendPasswordLink(admin, { email, origin, orgName, inviter: caller.name, personName: person.name as string, isNew: true });
+
+    logAuditEvent(admin, {
+      organizationId: caller.orgId,
+      actorUserId: caller.userId,
+      action: grantedExisting ? 'verktyg.login_link_existing' : 'verktyg.login_create',
+      targetTable: 'tool_people',
+      targetId: personId,
+      metadata: { email, role: grantedExisting ? null : role, userId },
+    });
+
+    let accountRole: string = role;
+    if (grantedExisting) {
+      const { data: p } = await admin.from('profiles').select('role').eq('id', userId).maybeSingle();
+      accountRole = (p?.role as string) ?? '';
+    }
+    return NextResponse.json({ success: true, grantedExisting, person: linked, userId, role: accountRole, ...sent });
+  } catch (err) {
+    console.error('[verktyg/inloggning]', err);
+    const msg = err instanceof Error ? err.message : 'Okänt fel';
+    return NextResponse.json({ error: msg }, { status: 500 });
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  try {
+    const caller = await authorize();
+    if (caller instanceof NextResponse) return caller;
+    const body = await request.json().catch(() => ({}));
+    const userId = typeof body.userId === 'string' ? body.userId : '';
+    if (!userId) return NextResponse.json({ error: 'userId krävs' }, { status: 400 });
+    if (!ROLES.includes(body.role)) return NextResponse.json({ error: 'Ogiltig roll' }, { status: 400 });
+    if (userId === caller.userId) return NextResponse.json({ error: 'Du kan inte ändra din egen roll' }, { status: 400 });
+
+    const admin = createAdminClient();
+    const { data: membership } = await admin
+      .from('organization_members').select('user_id')
+      .eq('user_id', userId).eq('organization_id', caller.orgId).maybeSingle();
+    if (!membership) return NextResponse.json({ error: 'Kontot finns inte i er organisation' }, { status: 404 });
+
+    // The role is per account, not per organization. Only change it for
+    // accounts that belong to this organization alone, so a FleetOS user from
+    // another company never gets their role changed from here.
+    const { count } = await admin.from('organization_members')
+      .select('organization_id', { count: 'exact', head: true }).eq('user_id', userId);
+    if ((count ?? 0) > 1) {
+      return NextResponse.json({ error: 'Kontot används även i ett annat företag. Kontakta FleetOS för att ändra rollen.' }, { status: 409 });
+    }
+
+    const { data: before } = await admin.from('profiles').select('role').eq('id', userId).maybeSingle();
+    const { error } = await admin.from('profiles').update({ role: body.role }).eq('id', userId);
+    if (error) throw error;
+    logAuditEvent(admin, {
+      organizationId: caller.orgId, actorUserId: caller.userId, action: 'verktyg.role_change',
+      targetTable: 'profiles', targetId: userId, metadata: { before: before?.role ?? null, after: body.role },
+    });
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    console.error('[verktyg/inloggning PATCH]', err);
+    const msg = err instanceof Error ? err.message : 'Okänt fel';
+    return NextResponse.json({ error: msg }, { status: 500 });
+  }
+}

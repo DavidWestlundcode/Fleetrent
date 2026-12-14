@@ -8,29 +8,45 @@ const PLANS = [
   { value: 'premium', label: 'Premium', color: 'bg-purple-100 text-purple-700', maxUsers: 10, maxMachines: 9999 },
 ];
 
+const PRODUCTS = [
+  { value: 'uthyrning', label: 'Uthyrning' },
+  { value: 'verktyg', label: 'Verktyg' },
+];
+
 type Props = {
   orgId: string;
   currentPlan: string;
   currentMaxUsers: number;
   currentMaxMachines: number;
+  /** null when the products column doesn't exist yet (verktyg_migration.sql not run). */
+  currentProducts?: string[] | null;
 };
 
-export function PlanEditor({ orgId, currentPlan, currentMaxUsers, currentMaxMachines }: Props) {
+export function PlanEditor({ orgId, currentPlan, currentMaxUsers, currentMaxMachines, currentProducts }: Props) {
   const [plan, setPlan] = useState(currentPlan ?? 'basic');
+  const [products, setProducts] = useState<string[]>(currentProducts ?? ['uthyrning']);
+  const [error, setError] = useState('');
   const [maxUsers, setMaxUsers] = useState(currentMaxUsers ?? 5);
   const [maxMachines, setMaxMachines] = useState(currentMaxMachines ?? 15);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
   const handleSave = async () => {
+    if (currentProducts && products.length === 0) { setError('Välj minst en produkt.'); return; }
     setSaving(true);
     setSaved(false);
-    await fetch('/api/admin/update-org', {
+    setError('');
+    const res = await fetch('/api/admin/update-org', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ orgId, plan, max_users: maxUsers, max_machines: maxMachines }),
+      body: JSON.stringify({ orgId, plan, max_users: maxUsers, max_machines: maxMachines, ...(currentProducts ? { products } : {}) }),
     });
     setSaving(false);
+    if (!res.ok) {
+      const json = await res.json().catch(() => ({}));
+      setError(json.error || 'Kunde inte spara.');
+      return;
+    }
     setSaved(true);
     setTimeout(() => setSaved(false), 3000);
   };
@@ -97,6 +113,26 @@ export function PlanEditor({ orgId, currentPlan, currentMaxUsers, currentMaxMach
           />
         </div>
       </div>
+
+      {currentProducts && (
+        <div className="mt-4">
+          <p className="block text-[12px] font-medium text-slate-500 mb-1.5">Produkter</p>
+          <div className="flex flex-wrap gap-4">
+            {PRODUCTS.map((p) => (
+              <label key={p.value} className="flex items-center gap-2 text-[13px] text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={products.includes(p.value)}
+                  onChange={(e) => setProducts((prev) => e.target.checked ? [...prev, p.value] : prev.filter((x) => x !== p.value))}
+                  className="w-4 h-4"
+                />
+                {p.label}
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+      {error && <p className="mt-3 text-[12px] text-red-600">{error}</p>}
 
       <div className="mt-4 p-3 bg-slate-50 rounded-lg">
         <p className="text-[12px] text-slate-500">

@@ -20,6 +20,8 @@ const ROLE_LABELS: Record<string, { label: string; color: string }> = {
   admin:     { label: 'Admin',    color: 'bg-blue-100 text-blue-700' },
   saljare:   { label: 'Säljare',  color: 'bg-purple-100 text-purple-700' },
   verkstad:  { label: 'Verkstad', color: 'bg-amber-100 text-amber-700' },
+  forrad:    { label: 'Förråd',   color: 'bg-teal-100 text-teal-700' },
+  tekniker:  { label: 'Tekniker', color: 'bg-slate-100 text-slate-700' },
 };
 
 export default async function OrgDetailPage({ params }: { params: Promise<{ orgId: string }> }) {
@@ -100,6 +102,7 @@ export default async function OrgDetailPage({ params }: { params: Promise<{ orgI
         currentPlan={(org as Record<string, unknown>).plan as string ?? 'basic'}
         currentMaxUsers={(org as Record<string, unknown>).max_users as number ?? 5}
         currentMaxMachines={(org as Record<string, unknown>).max_machines as number ?? 15}
+        currentProducts={Array.isArray((org as Record<string, unknown>).products) ? (org as Record<string, unknown>).products as string[] : null}
       />
 
       {/* Users */}

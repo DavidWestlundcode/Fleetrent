@@ -35,6 +35,14 @@ const nextConfig: NextConfig = {
         source: '/(.*)',
         headers: securityHeaders,
       },
+      // FleetOS Verktyg's phone view scans QR codes with the camera inside the page.
+      // Same policy as above with the camera allowed for this site only, and only on these pages
+      // (the policy is set per page load, and a scan can start from a tool page too).
+      // Listed after the global rule so this value wins (the last matching header key does).
+      ...['/mobil', '/mobil/:path*', '/v/:path*'].map((source) => ({
+        source,
+        headers: [{ key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=()' }],
+      })),
     ];
   },
 };

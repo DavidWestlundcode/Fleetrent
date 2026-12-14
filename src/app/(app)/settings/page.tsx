@@ -8,6 +8,7 @@ import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
 import { useStore } from '@/store';
+import { useProducts } from '@/lib/products';
 
 const inputClass = 'w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white';
 
@@ -24,6 +25,8 @@ const ROLE_LABELS: Record<string, string> = {
   admin: 'Admin',
   saljare: 'Säljare',
   verkstad: 'Verkstad',
+  forrad: 'Förråd',
+  tekniker: 'Tekniker',
 };
 
 function FortnoxCard() {
@@ -156,6 +159,7 @@ function SettingsInner() {
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
   const [editMemberName, setEditMemberName] = useState('');
   const [editMemberRole, setEditMemberRole] = useState('saljare');
+  const hasVerktyg = useProducts((s) => s.products.includes('verktyg'));
   const [editMemberSaving, setEditMemberSaving] = useState(false);
   const [editMemberError, setEditMemberError] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
@@ -680,6 +684,8 @@ function SettingsInner() {
                                   <option value="admin">Admin</option>
                                   <option value="saljare">Säljare</option>
                                   <option value="verkstad">Verkstad</option>
+                                  {(hasVerktyg || editMemberRole === 'forrad') && <option value="forrad">Förråd (verktyg)</option>}
+                                  {(hasVerktyg || editMemberRole === 'tekniker') && <option value="tekniker">Tekniker (verktyg)</option>}
                                 </select>
                               </div>
                               {editMemberError && <p className="text-xs text-red-600">{editMemberError}</p>}

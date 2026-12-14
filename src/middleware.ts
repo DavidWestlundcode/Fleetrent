@@ -14,6 +14,10 @@ const PROTECTED_PATHS = [
   '/qr',
   '/return',
   '/pickup',
+  // FleetOS Verktyg
+  '/verktyg',
+  '/mobil',
+  '/v',
 ];
 
 export async function middleware(request: NextRequest) {

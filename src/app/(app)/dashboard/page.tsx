@@ -1,6 +1,7 @@
 'use client';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend,
@@ -13,6 +14,7 @@ import Header from '@/components/layout/Header';
 import StatCard from '@/components/ui/StatCard';
 import { MachineStatusBadge, OrderStatusBadge } from '@/components/ui/StatusBadge';
 import { useStore } from '@/store';
+import { useProducts } from '@/lib/products';
 import { formatCurrency, formatDate, getMonthlyRevenueData, getRealizedRevenueEvents, getMachineStats, daysUntil, isOrderOverdue, calcOrderTotal } from '@/lib/utils';
 
 const MACHINE_STATUS_COLORS: Record<string, string> = {
@@ -25,6 +27,20 @@ const MACHINE_STATUS_COLORS: Record<string, string> = {
 };
 
 export default function DashboardPage() {
+  const router = useRouter();
+  const toolsOnly = useProducts((s) => !s.products.includes('uthyrning'));
+  const role = useProducts((s) => s.role);
+
+  // Companies with only FleetOS Verktyg land on the tool overview (technicians on the phone view).
+  useEffect(() => {
+    if (toolsOnly) router.replace(role === 'tekniker' ? '/mobil' : '/verktyg');
+  }, [toolsOnly, role, router]);
+
+  if (toolsOnly) return null;
+  return <RentalDashboard />;
+}
+
+function RentalDashboard() {
   const { machines, orders, customers } = useStore();
 
   const stats = useMemo(() => {

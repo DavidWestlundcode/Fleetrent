@@ -10,7 +10,7 @@ export type MachineCategory =
   | 'kompaktlastare'
   | 'ovrig';
 export type OrderStatus = 'aktiv' | 'avslutad' | 'klar_for_fakturering' | 'forsenad' | 'annullerad' | 'reserverad';
-export type UserRole = 'admin' | 'saljare' | 'verkstad';
+export type UserRole = 'admin' | 'saljare' | 'verkstad' | 'forrad' | 'tekniker';
 export type ServiceType = 'periodisk' | 'reparation' | 'besiktning' | 'kontroll';
 export type ServiceStatus = 'planerad' | 'pagaende' | 'avslutad';
 export type ReturnCondition = 'bra' | 'skadat' | 'kraver_service' | 'kraver_kontroll';

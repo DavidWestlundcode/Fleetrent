@@ -4,7 +4,8 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { LIMITS } from '@/lib/rate-limit';
 import { logAuditEvent } from '@/lib/audit-log';
 
-const VALID_ROLES = ['admin', 'saljare', 'verkstad'];
+// forrad and tekniker are FleetOS Verktyg roles.
+const VALID_ROLES = ['admin', 'saljare', 'verkstad', 'forrad', 'tekniker'];
 
 export async function POST(request: NextRequest) {
   try {
