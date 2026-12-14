@@ -1,11 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ChevronDown, ChevronLeft, ChevronRight, CircleCheck, LayoutDashboard, LogOut, ScanQrCode, UserRoundX } from 'lucide-react';
 import { Logo } from '@/components/ui/Logo';
 import { createClient } from '@/lib/supabase/client';
+import { clearProductsCache, useProducts } from '@/lib/products';
 import { useCanManage, useMe, useVerktyg } from '@/lib/verktyg/store';
 import { Avatar } from '../ui';
 import { PhotoPicker } from '../photos';
@@ -13,6 +14,19 @@ import { PhotoPicker } from '../photos';
 export const HOME = '/mobil';
 
 /* ── Shell ─────────────────────────────────────────────────────────── */
+
+/** The company's logo on a small white plate (the bar is dark), or its name when there is none. */
+function CompanyMark({ orgName }: { orgName: string }) {
+  const url = useProducts((s) => s.logoUrl);
+  const [failed, setFailed] = useState<string | null>(null);
+  if (!url || failed === url) return <span className="text-[12px] text-slate-400 truncate">· {orgName}</span>;
+  return (
+    <span className="flex items-center h-7 px-1.5 rounded-md bg-white min-w-0">
+      {/* eslint-disable-next-line @next/next/no-img-element -- small logo from our own storage */}
+      <img src={url} alt={orgName} onError={() => setFailed(url)} className="h-5 w-auto max-w-[110px] object-contain" />
+    </span>
+  );
+}
 
 export function Shell({ back, children }: { back?: { href: string; label: string }; children: React.ReactNode }) {
   const router = useRouter();
@@ -22,8 +36,12 @@ export function Shell({ back, children }: { back?: { href: string; label: string
   const manage = useCanManage();
   const [menu, setMenu] = useState(false);
 
+  const loadProducts = useProducts((s) => s.load);
+  useEffect(() => { void loadProducts(); }, [loadProducts]);
+
   const logout = async () => {
     await createClient().auth.signOut();
+    clearProductsCache();
     router.push('/login');
     router.refresh();
   };
@@ -40,7 +58,7 @@ export function Shell({ back, children }: { back?: { href: string; label: string
             <Link href={HOME} className="flex items-center gap-2.5 min-w-0">
               <Logo size={22} decorative />
               <span className="text-[15px] font-semibold tracking-tight">FleetOS</span>
-              <span className="text-[12px] text-slate-400 truncate">· {orgName}</span>
+              <CompanyMark orgName={orgName} />
             </Link>
           )}
           <div className="ml-auto relative">

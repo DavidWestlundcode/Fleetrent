@@ -5,6 +5,7 @@ import { useMobileNav } from '@/components/layout/MobileNav';
 import NotificationPanel, { useNotifications } from '@/components/layout/NotificationPanel';
 import ReportBug from '@/components/layout/ReportBug';
 import GlobalSearch from '@/components/layout/GlobalSearch';
+import { HeaderLogo } from '@/components/layout/OrgLogo';
 
 interface HeaderProps {
   title: string;
@@ -21,7 +22,7 @@ export default function Header({ title, subtitle, actions }: HeaderProps) {
   return (
     <header className="flex flex-col bg-white border-b border-slate-100 shrink-0">
       <div className="flex items-center justify-between px-4 md:px-6 h-[56px] gap-2 md:gap-3">
-        <div className="flex items-center gap-3 min-w-0 shrink-0">
+        <div className="flex items-center gap-3 min-w-0 shrink md:shrink-0">
           <button
             onClick={open}
             className="md:hidden p-1.5 -ml-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
@@ -29,6 +30,7 @@ export default function Header({ title, subtitle, actions }: HeaderProps) {
           >
             <Menu className="w-5 h-5" />
           </button>
+          <HeaderLogo />
           <div className="min-w-0">
             <h1 className="text-[15px] font-semibold text-slate-900 tracking-tight leading-tight truncate">{title}</h1>
             {subtitle && <p className="text-[11px] text-slate-400 leading-tight mt-px truncate">{subtitle}</p>}

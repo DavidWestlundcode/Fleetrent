@@ -10,7 +10,7 @@ import { Logo } from '@/components/ui/Logo';
 import { createClient } from '@/lib/supabase/client';
 import { useMobileNav } from '@/components/layout/MobileNav';
 import OrgSwitcher from '@/components/layout/OrgSwitcher';
-import { useProducts } from '@/lib/products';
+import { clearProductsCache, useProducts } from '@/lib/products';
 import type { User } from '@supabase/supabase-js';
 
 const ROLE_LABELS: Record<string, string> = {
@@ -78,6 +78,7 @@ export default function Sidebar() {
   const handleLogout = async () => {
     const supabase = createClient();
     await supabase.auth.signOut();
+    clearProductsCache();
     window.location.href = '/login';
   };
 

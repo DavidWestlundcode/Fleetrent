@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { Building2, Check, ChevronsUpDown, Loader2 } from 'lucide-react';
+import { clearProductsCache } from '@/lib/products';
 
 type Org = { id: string; name: string };
 
@@ -59,6 +60,7 @@ export default function OrgSwitcher({
       // Hard reload — the store initializes exactly once and guards against
       // re-running, so a soft refresh would keep showing the previous org's
       // data. Same mechanism the logout button already uses.
+      clearProductsCache();
       window.location.href = '/dashboard';
     } catch {
       setError('Något gick fel');

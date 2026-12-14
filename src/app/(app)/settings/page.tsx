@@ -11,6 +11,7 @@ import type { User as SupabaseUser } from '@supabase/supabase-js';
 import { useStore } from '@/store';
 import { useProducts } from '@/lib/products';
 import { FortnoxProjectImport, VerktygDataCard, VerktygSettings } from '@/components/verktyg/settings';
+import { OrgLogoSettings } from '@/components/layout/OrgLogo';
 
 const inputClass = 'w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white';
 
@@ -604,6 +605,7 @@ function SettingsInner() {
                         <Shield className="w-4 h-4 shrink-0" /> Endast admins kan redigera företagsuppgifter.
                       </div>
                     )}
+                    <OrgLogoSettings isAdmin={isAdmin} companyName={org.name} />
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-xs font-medium text-slate-600 mb-1.5">Företagsnamn</label>
