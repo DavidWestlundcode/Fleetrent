@@ -27,6 +27,8 @@ export interface RegisterInput {
   consumables?: { id: string; quantity: number }[];
 }
 
+export interface ProjectUsage { events: number; movements: number; tools: number }
+
 export type Result<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
 
 interface VerktygState {
@@ -64,6 +66,10 @@ interface VerktygState {
   archiveTool: (id: string) => Promise<Result>;
   savePerson: (p: Partial<Person> & { id?: string }) => Promise<Result<Person>>;
   saveProject: (p: Partial<Project> & { id?: string }) => Promise<Result<Project>>;
+  /** How much a project has been used: events, consumable withdrawals and tools pointing at it. */
+  projectUsage: (id: string) => Promise<Result<ProjectUsage>>;
+  /** Deletes a project that has never been used. One with history is ended instead. */
+  deleteProject: (id: string) => Promise<Result>;
   saveLocation: (l: Partial<Location> & { id?: string }) => Promise<Result<Location>>;
   saveConsumable: (c: Partial<Consumable> & { id?: string }, initialStock?: number) => Promise<Result<Consumable>>;
   archiveConsumable: (id: string) => Promise<Result>;
@@ -379,6 +385,30 @@ export const useVerktyg = create<VerktygState>()((set, get) => ({
     const saved = toProject(data);
     set((s) => ({ projects: upsert(s.projects, saved) }));
     return { ok: true, data: saved };
+  },
+
+  projectUsage: async (id) => {
+    // Counted in the database, not from the loaded lists: those only hold the latest events.
+    const count = (table: string) => sb().from(table).select('id', { count: 'exact', head: true }).eq('project_id', id);
+    const [events, movements, tools] = await Promise.all([count('tool_events'), count('consumable_movements'), count('tools')]);
+    const error = events.error ?? movements.error ?? tools.error;
+    if (error) return { ok: false, error: friendly(error) };
+    return { ok: true, data: { events: events.count ?? 0, movements: movements.count ?? 0, tools: tools.count ?? 0 } };
+  },
+
+  deleteProject: async (id) => {
+    // Deleting a used project would strip it from the history (the references are set to null),
+    // so only an unused one goes. Checked again here, right before the delete.
+    const usage = await get().projectUsage(id);
+    if (!usage.ok) return usage;
+    if (usage.data.events || usage.data.movements || usage.data.tools) {
+      return { ok: false, error: 'Projektet har historik och kan inte tas bort. Avsluta det i stället, så finns historiken kvar.' };
+    }
+    const { data, error } = await sb().from('tool_projects').delete().eq('id', id).select('id');
+    if (error) return { ok: false, error: friendly(error) };
+    if (!data?.length) return { ok: false, error: 'Du har inte behörighet att ta bort projektet.' };
+    set((s) => ({ projects: s.projects.filter((p) => p.id !== id) }));
+    return { ok: true, data: undefined };
   },
 
   saveLocation: async (l) => {
