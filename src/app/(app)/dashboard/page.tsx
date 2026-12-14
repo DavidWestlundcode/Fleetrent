@@ -31,9 +31,12 @@ export default function DashboardPage() {
   const toolsOnly = useProducts((s) => !s.products.includes('uthyrning'));
   const role = useProducts((s) => s.role);
 
-  // Companies with only FleetOS Verktyg land on the tool overview (technicians on the phone view).
+  // Companies with only FleetOS Verktyg land on the tool overview. Technicians land on their own
+  // view by a full page load, so it gets the camera permission (next.config.ts sets it per page).
   useEffect(() => {
-    if (toolsOnly) router.replace(role === 'tekniker' ? '/mobil' : '/verktyg');
+    if (!toolsOnly) return;
+    if (role === 'tekniker') window.location.replace('/mobil');
+    else router.replace('/verktyg');
   }, [toolsOnly, role, router]);
 
   if (toolsOnly) return null;

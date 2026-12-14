@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  Warehouse, PackageOpen, Car, TriangleAlert, Clock, Wrench, ChevronRight, Package, Plus, Smartphone,
+  Warehouse, PackageOpen, Car, TriangleAlert, Clock, Wrench, ChevronRight, Package, Plus,
 } from 'lucide-react';
 import Header from '@/components/layout/Header';
 import { useCanManage, useVerktyg } from '@/lib/verktyg/store';
@@ -56,10 +56,6 @@ export default function VerktygOverviewPage() {
         subtitle={orgName ? `${orgName} · var finns verktygen just nu?` : 'Var finns verktygen just nu?'}
         actions={
           <>
-            {/* A full page load: the phone view gets its own camera permission (next.config.ts). */}
-            <a href="/mobil" className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-[12.5px] font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap">
-              <Smartphone className="w-3.5 h-3.5" /> Mobilvyn
-            </a>
             {manage && (
               <button onClick={() => setCreating(true)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-[12.5px] font-semibold hover:bg-blue-700 whitespace-nowrap cursor-pointer">
                 <Plus className="w-3.5 h-3.5" /> Nytt verktyg

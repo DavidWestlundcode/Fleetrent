@@ -23,10 +23,10 @@ export default function InstallningarPage() {
           <Stores readOnly={!manage} />
           <ReorderEmails readOnly={!manage} />
           <Card>
-            <CardHead title="Mobilen" sub="Så kommer teknikerna åt sina verktyg" />
+            <CardHead title="Teknikerna" sub="Så kommer de åt sina verktyg" />
             <div className="p-5 space-y-2 text-[13px] text-slate-600">
-              <p className="flex gap-2"><Smartphone className="w-4 h-4 mt-0.5 shrink-0 text-blue-600" /> Teknikerna scannar QR-koden på ett verktyg med mobilkameran, eller går till <span className="font-mono text-slate-800">fleetos.se/mobil</span> och skriver numret.</p>
-              <p className="pl-6">Personen behöver en inloggning kopplad under <Link href="/verktyg/personal" className="text-blue-600 hover:underline">Personal</Link>.</p>
+              <p className="flex gap-2"><Smartphone className="w-4 h-4 mt-0.5 shrink-0 text-blue-600" /> En tekniker loggar in på fleetos.se och kommer direkt till sina egna verktyg, sin bil och förbrukningen. Ett verktyg öppnas genom att scanna QR-koden med kameran eller skriva numret.</p>
+              <p className="pl-6">Personen behöver en inloggning med rollen Tekniker, kopplad under <Link href="/verktyg/personal" className="text-blue-600 hover:underline">Personal</Link>.</p>
             </div>
           </Card>
         </div>

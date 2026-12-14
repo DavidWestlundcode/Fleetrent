@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
   LayoutDashboard, Truck, Users, FileText, Tag, Package, BarChart3, Settings, LogOut, X,
-  Wrench, Warehouse, Car, FolderKanban, History, QrCode, Smartphone, SlidersHorizontal, Boxes,
+  Wrench, Warehouse, Car, FolderKanban, History, QrCode, SlidersHorizontal, Boxes,
 } from 'lucide-react';
 import { Logo } from '@/components/ui/Logo';
 import { createClient } from '@/lib/supabase/client';
@@ -21,7 +21,7 @@ const ROLE_LABELS: Record<string, string> = {
   tekniker: 'Tekniker',
 };
 
-type NavItem = { href: string; icon: React.ElementType; label: string; exact?: boolean; managersOnly?: boolean; reload?: boolean };
+type NavItem = { href: string; icon: React.ElementType; label: string; exact?: boolean; managersOnly?: boolean };
 
 const navItems: NavItem[] = [
   { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
@@ -34,8 +34,8 @@ const navItems: NavItem[] = [
   { href: '/settings', icon: Settings, label: 'Inställningar' },
 ];
 
-// FleetOS Verktyg (tool tracking). Förråd and admins manage the register; technicians mostly
-// use the phone view but can look things up here.
+// FleetOS Verktyg (tool tracking). Förråd and admins manage the register here, on a computer or
+// a phone alike. Technicians land on their own simple view (/mobil) and can look things up here.
 const verktygItems: NavItem[] = [
   { href: '/verktyg', icon: LayoutDashboard, label: 'Översikt', exact: true },
   { href: '/verktyg/lista', icon: Wrench, label: 'Verktyg & maskiner' },
@@ -47,8 +47,6 @@ const verktygItems: NavItem[] = [
   { href: '/verktyg/handelser', icon: History, label: 'Händelser' },
   { href: '/verktyg/etiketter', icon: QrCode, label: 'QR-etiketter', managersOnly: true },
   { href: '/verktyg/installningar', icon: SlidersHorizontal, label: 'Inställningar', managersOnly: true },
-  // A full page load, so the phone view gets its own camera permission (see next.config.ts).
-  { href: '/mobil', icon: Smartphone, label: 'Mobilvyn', reload: true },
 ];
 
 export default function Sidebar() {
@@ -129,15 +127,19 @@ export default function Sidebar() {
             {section.title && (
               <p className="px-3 pb-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#4B5568]">{section.title}</p>
             )}
-            {section.items.map(({ href, icon: Icon, label, exact, reload }) => {
+            {section.items.map(({ href, icon: Icon, label, exact }) => {
               const isActive = pathname === href || (!exact && href !== '/dashboard' && pathname.startsWith(href + '/'));
-              const className = `relative flex items-center gap-2.5 px-3 py-[7px] rounded-lg text-[13px] font-medium transition-all duration-150 cursor-pointer group ${
-                isActive
-                  ? 'text-white bg-white/[0.09]'
-                  : 'text-[#8B95A8] hover:text-white hover:bg-white/[0.05]'
-              }`;
-              const inner = (
-                <>
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  onClick={close}
+                  className={`relative flex items-center gap-2.5 px-3 py-[7px] rounded-lg text-[13px] font-medium transition-all duration-150 cursor-pointer group ${
+                    isActive
+                      ? 'text-white bg-white/[0.09]'
+                      : 'text-[#8B95A8] hover:text-white hover:bg-white/[0.05]'
+                  }`}
+                >
                   {isActive && (
                     <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-[18px] bg-blue-500 rounded-r-full" />
                   )}
@@ -147,12 +149,7 @@ export default function Sidebar() {
                     }`}
                   />
                   {label}
-                </>
-              );
-              return reload ? (
-                <a key={href} href={href} className={className}>{inner}</a>
-              ) : (
-                <Link key={href} href={href} onClick={close} className={className}>{inner}</Link>
+                </Link>
               );
             })}
           </div>

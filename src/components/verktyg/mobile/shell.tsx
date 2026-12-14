@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronDown, ChevronLeft, ChevronRight, CircleCheck, LogOut, Monitor, ScanQrCode, UserRoundX } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, CircleCheck, LayoutDashboard, LogOut, ScanQrCode, UserRoundX } from 'lucide-react';
 import { Logo } from '@/components/ui/Logo';
 import { createClient } from '@/lib/supabase/client';
 import { useCanManage, useMe, useVerktyg } from '@/lib/verktyg/store';
@@ -59,7 +59,7 @@ export function Shell({ back, children }: { back?: { href: string; label: string
                   </p>
                   {manage && (
                     <Link href="/verktyg" className="flex items-center gap-2 px-4 py-3 text-[13.5px] hover:bg-slate-50">
-                      <Monitor className="w-4 h-4 text-slate-400" /> Datorvyn
+                      <LayoutDashboard className="w-4 h-4 text-slate-400" /> Översikt och register
                     </Link>
                   )}
                   <button onClick={logout} className="w-full flex items-center gap-2 px-4 py-3 text-[13.5px] text-left hover:bg-slate-50 cursor-pointer">
