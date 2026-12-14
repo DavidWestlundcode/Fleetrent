@@ -4,8 +4,9 @@
 --
 -- Skapar företaget Strandcon AB med produkten Verktyg (ingen
 -- uthyrning), ett första förråd och inställningsraden, och ger
--- kontot david@fleetos.se åtkomst. Byt sedan till Strandcon AB
--- med "Byt bolag" längst ned i menyn i FleetOS.
+-- kontot david@fleetos.se åtkomst som admin. Kontot måste finnas
+-- (Authentication → Users → Add user). Har kontot redan ett annat
+-- företag: byt till Strandcon AB med "Byt bolag" i menyn.
 -- ============================================================
 DO $$
 DECLARE
@@ -31,15 +32,30 @@ BEGIN
 
   SELECT id INTO v_user FROM auth.users WHERE lower(email) = 'david@fleetos.se' LIMIT 1;
   IF v_user IS NULL THEN
-    RAISE NOTICE 'Hittade inget konto för david@fleetos.se. Företaget skapades ändå.';
+    RAISE NOTICE 'Hittade inget konto för david@fleetos.se. Skapa det under Authentication → Users → Add user och kör filen igen.';
   ELSE
     INSERT INTO organization_members (user_id, organization_id)
     VALUES (v_user, v_org)
     ON CONFLICT (user_id, organization_id) DO NOTHING;
-    -- Rollen gäller kontot i alla företag. admin behövs för att lägga upp
-    -- inloggningar åt de anställda; ändras bara om kontot inte redan är admin.
-    IF NOT EXISTS (SELECT 1 FROM profiles WHERE id = v_user AND (role = 'admin' OR COALESCE(is_super_admin, FALSE))) THEN
-      RAISE NOTICE 'david@fleetos.se är inte admin. Kör: UPDATE profiles SET role = ''admin'' WHERE id = ''%'';', v_user;
+
+    -- profiles.role och organization_id skyddas av protect_profile_fields: bara
+    -- service_role får ändra dem. Det här skriptet körs av databasägaren i SQL
+    -- Editor och agerar som service_role, bara i den här transaktionen.
+    PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
+    PERFORM set_config('request.jwt.claim.role', 'service_role', true);
+
+    INSERT INTO profiles (id, organization_id, role) VALUES (v_user, v_org, 'admin')
+    ON CONFLICT (id) DO NOTHING;
+    -- Ett nytt konto har inget aktivt företag än: gör Strandcon till det, annars
+    -- skapar appen ett tomt företag åt kontot vid första inloggningen.
+    UPDATE profiles SET organization_id = v_org WHERE id = v_user AND organization_id IS NULL;
+    -- admin behövs för att lägga upp inloggningar åt de anställda. Rollen gäller
+    -- kontot i alla företag, så den sätts bara om kontot inte finns i något annat.
+    UPDATE profiles SET role = 'admin'
+     WHERE id = v_user AND role IS DISTINCT FROM 'admin' AND NOT COALESCE(is_super_admin, FALSE)
+       AND NOT EXISTS (SELECT 1 FROM organization_members WHERE user_id = v_user AND organization_id <> v_org);
+    IF EXISTS (SELECT 1 FROM profiles WHERE id = v_user AND role IS DISTINCT FROM 'admin' AND NOT COALESCE(is_super_admin, FALSE)) THEN
+      RAISE NOTICE 'david@fleetos.se finns i ett annat företag och är inte admin. Rollen ändrades inte.';
     END IF;
   END IF;
 END $$;
