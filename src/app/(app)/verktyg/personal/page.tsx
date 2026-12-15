@@ -93,14 +93,20 @@ function Personal() {
           ) : people.length === 0 ? (
             <EmptyRegister
               title="Ingen personal upplagd än"
-              text="Lägg upp alla som tar ut verktyg. Förrådet kan registrera åt dem som inte har inloggning, och de som ska scanna i mobilen får en egen inloggning."
+              text="Alla med inloggning i FleetOS syns här automatiskt. Lägg också upp dem som tar ut verktyg utan egen inloggning, så kan förrådet registrera åt dem."
               action={manage ? <PrimaryButton onClick={() => setEditing('new')}><Plus className="w-4 h-4" /> Ny person</PrimaryButton> : undefined}
             />
           ) : (
             <>
-              <div className="relative max-w-sm">
-                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden />
-                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Sök namn, telefon…" className={`${inputCls} pl-9`} aria-label="Sök personal" />
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <div className="relative w-full max-w-sm">
+                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden />
+                  <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Sök namn, telefon…" className={`${inputCls} pl-9`} aria-label="Sök personal" />
+                </div>
+                <p className="flex items-center gap-1.5 text-[12.5px] text-slate-500">
+                  <KeyRound className="w-3.5 h-3.5 text-blue-600 shrink-0" aria-hidden />
+                  Alla med inloggning i FleetOS finns med här automatiskt.
+                </p>
               </div>
               <Card className="overflow-hidden">
                 <div className="overflow-x-auto">
@@ -247,6 +253,57 @@ function PersonDetail({ person, onBack, onTool }: { person: Person; onBack: () =
   );
 }
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+type LoginReply = { userId: string; role?: string; grantedExisting?: boolean; emailSent?: boolean; link?: string | null };
+
+/** Creates (or grants) a login for a person on the server and puts it in the store. */
+async function createLogin(person: Person, email: string, role: string): Promise<{ ok: true; reply: LoginReply } | { ok: false; error: string }> {
+  try {
+    const res = await fetch('/api/verktyg/inloggning', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ personId: person.id, email, role }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) return { ok: false, error: json.error || 'Något gick fel.' };
+    useVerktyg.setState((s) => ({
+      people: s.people.map((p) => (p.id === person.id ? { ...p, userId: json.userId, email: p.email || email.trim().toLowerCase() } : p)),
+      accounts: { ...s.accounts, [json.userId]: s.accounts[json.userId] ?? person.name },
+      accountRoles: { ...s.accountRoles, [json.userId]: json.role ?? role },
+    }));
+    return { ok: true, reply: json as LoginReply };
+  } catch {
+    return { ok: false, error: 'Ingen kontakt med servern. Försök igen.' };
+  }
+}
+
+function loginMessage(reply: LoginReply, email: string) {
+  if (reply.grantedExisting) return 'Kontot fanns redan i FleetOS. Det har nu kopplats till personen och fått åtkomst till ert register.';
+  return reply.emailSent
+    ? `Inloggning skapad. Ett mejl med länk för att välja lösenord har skickats till ${email.trim()}.`
+    : 'Inloggning skapad, men mejlet kunde inte skickas. Skicka länken nedan till personen.';
+}
+
+function PasswordLink({ link }: { link: string }) {
+  return (
+    <div className="rounded-lg bg-slate-50 border border-slate-200 p-2.5">
+      <p className="text-[11.5px] text-slate-500 mb-1">Länk för att välja lösenord:</p>
+      <input readOnly value={link} onFocus={(e) => e.currentTarget.select()} className={`${inputCls} text-[11.5px] font-mono`} aria-label="Inloggningslänk" />
+    </div>
+  );
+}
+
+function RoleSelect({ value, onChange, disabled }: { value: string; onChange: (v: string) => void; disabled?: boolean }) {
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled} className={inputCls}>
+      <option value="tekniker">Tekniker</option>
+      <option value="forrad">Förråd</option>
+      <option value="admin">Admin</option>
+    </select>
+  );
+}
+
 function PersonForm({ person, onClose }: { person?: Person; onClose: () => void }) {
   const { savePerson, people, tools, locations } = useVerktyg();
   const isAdmin = useIsAdmin();
@@ -255,25 +312,55 @@ function PersonForm({ person, onClose }: { person?: Person; onClose: () => void 
   const [phone, setPhone] = useState(person?.phone ?? '');
   const [email, setEmail] = useState(person?.email ?? '');
   const [active, setActive] = useState(person?.active ?? true);
+  // A new person is saved before the login is made. If the login fails, trying again
+  // updates the same person instead of adding a second one.
+  const [savedId, setSavedId] = useState(person?.id);
+  const [login, setLogin] = useState(false);
+  const [role, setRole] = useState('tekniker');
+  const [done, setDone] = useState<{ message: string; link: string | null } | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const dup = name.trim() && people.some((p) => p.id !== person?.id && p.active && p.name.toLowerCase() === name.trim().toLowerCase());
+  const offerLogin = !person && isAdmin;
+  const wantsLogin = offerLogin && login;
+  const dup = name.trim() && people.some((p) => p.id !== savedId && p.active && p.name.toLowerCase() === name.trim().toLowerCase());
   const holding = person ? tools.filter((t) => (t.status === 'ute' || t.status === 'saknas') && t.holderId === person.id).length : 0;
   const drives = person ? locations.filter((l) => l.kind === 'bil' && l.active && l.driverId === person.id) : [];
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) { setError('Skriv personens namn.'); return; }
+    if (wantsLogin && !EMAIL_RE.test(email.trim())) { setError('Skriv en e-postadress. Den används för inloggningen.'); return; }
     if (person?.active && !active) {
       if (holding > 0) { setError(`${person.name} har ${holding} verktyg ute. Lämna tillbaka eller lämna över dem först.`); return; }
       if (drives.length > 0) { setError(`${person.name} kör ${drives.map((d) => d.name).join(', ')}. Byt förare på bilen först.`); return; }
     }
     setBusy(true);
-    const res = await savePerson({ id: person?.id, name, title, phone, email, active });
+    setError('');
+    const res = await savePerson({ id: savedId, name, title, phone, email, active });
+    if (!res.ok) { setBusy(false); setError(res.error); return; }
+    setSavedId(res.data.id);
+    if (wantsLogin && !res.data.userId) {
+      const made = await createLogin(res.data, email, role);
+      setBusy(false);
+      if (!made.ok) { setError(`${res.data.name} är upplagd, men inloggningen kunde inte skapas: ${made.error}`); return; }
+      setDone({ message: loginMessage(made.reply, email), link: made.reply.emailSent ? null : made.reply.link ?? null });
+      return;
+    }
     setBusy(false);
-    if (!res.ok) { setError(res.error); return; }
     onClose();
   };
+
+  if (done) {
+    return (
+      <Modal title={`${name.trim()} är upplagd`} onClose={onClose}>
+        <div className="space-y-3">
+          <Flash>{done.message}</Flash>
+          {done.link && <PasswordLink link={done.link} />}
+          <PrimaryButton type="button" onClick={onClose}>Klar</PrimaryButton>
+        </div>
+      </Modal>
+    );
+  }
 
   return (
     <Modal title={person ? `Redigera ${person.name}` : 'Ny person'} onClose={onClose}>
@@ -282,8 +369,24 @@ function PersonForm({ person, onClose }: { person?: Person; onClose: () => void 
           <Field label="Namn *" className="col-span-2 sm:col-span-1"><input value={name} onChange={(e) => setName(e.target.value)} className={inputCls} placeholder="Förnamn Efternamn" maxLength={120} autoFocus={!person} /></Field>
           <Field label="Titel" className="col-span-2 sm:col-span-1"><input value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} placeholder="Tekniker" maxLength={80} /></Field>
           <Field label="Telefon" className="col-span-2 sm:col-span-1"><input value={phone} onChange={(e) => setPhone(e.target.value)} className={inputCls} placeholder="070-123 45 67" maxLength={40} inputMode="tel" /></Field>
-          <Field label="E-post" className="col-span-2 sm:col-span-1"><input value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls} placeholder="namn@foretag.se" maxLength={160} type="email" /></Field>
+          <Field label={wantsLogin ? 'E-post *' : 'E-post'} className="col-span-2 sm:col-span-1"><input value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls} placeholder="namn@foretag.se" maxLength={160} type="email" /></Field>
         </div>
+        {offerLogin && (
+          <div className="rounded-xl border border-slate-200 p-3 space-y-3">
+            <label className="flex items-start gap-2.5 cursor-pointer">
+              <input type="checkbox" checked={login} onChange={(e) => setLogin(e.target.checked)} className="w-4 h-4 mt-0.5" />
+              <span className="text-[13px] text-slate-700">
+                <span className="flex items-center gap-1.5 font-semibold text-slate-900"><KeyRound className="w-3.5 h-3.5 text-blue-600" aria-hidden /> Ge inloggning</span>
+                <span className="block text-[12px] text-slate-500 mt-0.5">Personen får ett mejl med en länk för att välja lösenord och kan sedan scanna verktygen själv i mobilen.</span>
+              </span>
+            </label>
+            {login && (
+              <Field label="Roll" hint={ROLE_HELP[role]}>
+                <RoleSelect value={role} onChange={setRole} />
+              </Field>
+            )}
+          </div>
+        )}
         {person && (
           <label className="flex items-center gap-2 text-[13px] text-slate-700">
             <input type="checkbox" checked={!active} onChange={(e) => setActive(!e.target.checked)} className="w-4 h-4" /> Inaktiverad (slutat, syns inte i listorna vid uttag)
@@ -292,7 +395,9 @@ function PersonForm({ person, onClose }: { person?: Person; onClose: () => void 
         {dup && <p className="text-[12px] text-amber-700">Det finns redan en person som heter {name.trim()}.</p>}
         <ErrorText>{error}</ErrorText>
         <div className="flex gap-2 pt-1">
-          <PrimaryButton type="submit" disabled={busy}>{busy ? 'Sparar…' : person ? 'Spara' : 'Lägg till'}</PrimaryButton>
+          <PrimaryButton type="submit" disabled={busy}>
+            {busy ? 'Sparar…' : person ? 'Spara' : wantsLogin ? 'Lägg till och skicka mejl' : 'Lägg till'}
+          </PrimaryButton>
           <GhostButton type="button" onClick={onClose}>Avbryt</GhostButton>
         </div>
       </form>
@@ -338,19 +443,13 @@ function LoginSection({ person }: { person: Person }) {
   };
 
   const create = async () => {
-    const json = await call('POST', { personId: person.id, email, role });
-    if (!json) return;
-    useVerktyg.setState((s) => ({
-      people: s.people.map((p) => (p.id === person.id ? { ...p, userId: json.userId, email: p.email || email.trim().toLowerCase() } : p)),
-      accounts: { ...s.accounts, [json.userId]: s.accounts[json.userId] ?? person.name },
-      accountRoles: { ...s.accountRoles, [json.userId]: json.role ?? role },
-    }));
+    setBusy(true); setError(''); setFlash(''); setLink(null);
+    const made = await createLogin(person, email, role);
+    setBusy(false);
+    if (!made.ok) { setError(made.error); return; }
     setMode('idle');
-    if (json.grantedExisting) setFlash('Kontot fanns redan i FleetOS. Det har nu kopplats till personen och fått åtkomst till ert register.');
-    else {
-      setFlash(json.emailSent ? `Inloggning skapad. Ett mejl med länk för att välja lösenord har skickats till ${email.trim()}.` : 'Inloggning skapad, men mejlet kunde inte skickas. Skicka länken nedan till personen.');
-      if (!json.emailSent) setLink(json.link);
-    }
+    setFlash(loginMessage(made.reply, email));
+    if (!made.reply.grantedExisting && !made.reply.emailSent) setLink(made.reply.link ?? null);
   };
 
   const resend = async () => {
@@ -378,27 +477,13 @@ function LoginSection({ person }: { person: Person }) {
     setFlash('Kontot är kopplat. Personen ser nu sina verktyg och sin bil i mobilen.');
   };
 
-  const unlink = async () => {
-    if (!confirm(`Ta bort kopplingen mellan ${person.name} och kontot? Kontot finns kvar men visar inte längre ${person.name}s verktyg.`)) return;
-    setBusy(true); setError('');
-    const res = await savePerson({ id: person.id, userId: null });
-    setBusy(false);
-    if (!res.ok) { setError(res.error); return; }
-    setFlash('Kopplingen är borttagen.');
-  };
-
   const currentRole = person.userId ? accountRoles[person.userId] ?? '' : '';
 
   return (
     <div className="space-y-3">
       <p className="flex items-center gap-2 text-[13.5px] font-semibold text-slate-900"><KeyRound className="w-4 h-4 text-blue-600" /> Inloggning</p>
       <Flash>{flash}</Flash>
-      {link && (
-        <div className="rounded-lg bg-slate-50 border border-slate-200 p-2.5">
-          <p className="text-[11.5px] text-slate-500 mb-1">Länk för att välja lösenord:</p>
-          <input readOnly value={link} onFocus={(e) => e.currentTarget.select()} className={`${inputCls} text-[11.5px] font-mono`} aria-label="Inloggningslänk" />
-        </div>
-      )}
+      {link && <PasswordLink link={link} />}
       {person.userId ? (
         <div className="space-y-3">
           <div className="flex items-center gap-2 text-[13px] text-slate-700">
@@ -418,7 +503,6 @@ function LoginSection({ person }: { person: Person }) {
           )}
           <div className="flex flex-wrap gap-2">
             <GhostButton type="button" onClick={resend} disabled={busy}><Mail className="w-4 h-4" /> Skicka ny inloggningslänk</GhostButton>
-            <GhostButton type="button" onClick={unlink} disabled={busy}>Ta bort koppling</GhostButton>
           </div>
         </div>
       ) : mode === 'create' ? (
@@ -427,11 +511,7 @@ function LoginSection({ person }: { person: Person }) {
             <input value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls} type="email" placeholder="namn@foretag.se" autoFocus />
           </Field>
           <Field label="Roll" hint={ROLE_HELP[role]}>
-            <select value={role} onChange={(e) => setRole(e.target.value)} className={inputCls}>
-              <option value="tekniker">Tekniker</option>
-              <option value="forrad">Förråd</option>
-              <option value="admin">Admin</option>
-            </select>
+            <RoleSelect value={role} onChange={setRole} />
           </Field>
           <div className="flex gap-2">
             <PrimaryButton type="button" onClick={create} disabled={busy || !email.trim()}>{busy ? 'Skapar…' : 'Skapa och skicka mejl'}</PrimaryButton>

@@ -143,8 +143,12 @@ export async function POST(request: NextRequest) {
     const maxUsers = (org?.max_users as number | null) ?? 5;
     const existing = await findUserByEmail(admin, email);
 
+    // Every account that joins an organization with the tool register gets a person of its own
+    // (a database trigger on organization_members). So the account is linked to this person
+    // first and joins the organization after, or the trigger would add a second person for it.
     let userId: string;
     let grantedExisting = false;
+    let join: 'existing' | 'new' | null = null;
     if (existing) {
       const { data: membership } = await admin
         .from('organization_members').select('user_id')
@@ -155,13 +159,9 @@ export async function POST(request: NextRequest) {
         if ((count ?? 0) >= maxUsers) {
           return NextResponse.json({ error: `Ni har nått gränsen på ${maxUsers} användare. Kontakta oss för att utöka.` }, { status: 403 });
         }
-        // Existing account: grant access to this organization only. Their own
+        // Existing account: grant access to this organization only (below). Their own
         // profile (active org, role, name) is left exactly as it is.
-        const { error: memberErr } = await admin.from('organization_members').upsert(
-          { user_id: existing.id, organization_id: caller.orgId },
-          { onConflict: 'user_id,organization_id', ignoreDuplicates: true },
-        );
-        if (memberErr) throw new Error(`Kunde inte ge åtkomst: ${memberErr.message}`);
+        join = 'existing';
       }
       userId = existing.id;
       grantedExisting = true;
@@ -171,10 +171,12 @@ export async function POST(request: NextRequest) {
       if ((count ?? 0) >= maxUsers) {
         return NextResponse.json({ error: `Ni har nått gränsen på ${maxUsers} användare. Kontakta oss för att utöka.` }, { status: 403 });
       }
+      // No organization in the metadata, so the signup trigger doesn't add the membership
+      // before the account is linked to this person. The profile gets it right away.
       const { data: created, error: createErr } = await admin.auth.admin.createUser({
         email,
         email_confirm: true,
-        user_metadata: { organization_id: caller.orgId, role, full_name: person.name },
+        user_metadata: { role, full_name: person.name },
       });
       if (createErr || !created?.user) throw createErr ?? new Error('Kunde inte skapa kontot');
       userId = created.user.id;
@@ -182,11 +184,7 @@ export async function POST(request: NextRequest) {
         id: userId, organization_id: caller.orgId, full_name: person.name, role,
       });
       if (profErr) throw new Error(`Kunde inte spara rollen: ${profErr.message}`);
-      const { error: memberErr } = await admin.from('organization_members').upsert(
-        { user_id: userId, organization_id: caller.orgId },
-        { onConflict: 'user_id,organization_id', ignoreDuplicates: true },
-      );
-      if (memberErr) console.error('[verktyg/inloggning] organization_members:', memberErr.message);
+      join = 'new';
     }
 
     const { data: linked, error: linkErr } = await admin
@@ -197,8 +195,27 @@ export async function POST(request: NextRequest) {
       .select('*')
       .single();
     if (linkErr) {
-      if (linkErr.code === '23505') return NextResponse.json({ error: 'Det kontot är redan kopplat till en annan person.' }, { status: 409 });
+      if (linkErr.code === '23505') {
+        const { data: other } = await admin.from('tool_people').select('name')
+          .eq('organization_id', caller.orgId).eq('user_id', userId).maybeSingle();
+        return NextResponse.json({
+          error: other?.name
+            ? `Kontot finns redan under Personal som ${other.name}.`
+            : 'Det kontot är redan kopplat till en annan person.',
+        }, { status: 409 });
+      }
       throw linkErr;
+    }
+
+    if (join) {
+      const { error: memberErr } = await admin.from('organization_members').upsert(
+        { user_id: userId, organization_id: caller.orgId },
+        { onConflict: 'user_id,organization_id', ignoreDuplicates: true },
+      );
+      if (memberErr) {
+        if (join === 'existing') throw new Error(`Kunde inte ge åtkomst: ${memberErr.message}`);
+        console.error('[verktyg/inloggning] organization_members:', memberErr.message);
+      }
     }
 
     const sent = grantedExisting

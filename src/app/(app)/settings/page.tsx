@@ -783,9 +783,9 @@ function SettingsInner() {
                   <div className="flex gap-3 bg-blue-50/60 border border-blue-100 rounded-2xl p-4 text-sm text-slate-600">
                     <Wrench className="w-4 h-4 mt-0.5 shrink-0 text-blue-600" aria-hidden />
                     <p>
-                      Tekniker och förrådspersonal lägger du enklast till under{' '}
-                      <Link href="/verktyg/personal" className="font-medium text-blue-700 hover:underline">Verktyg → Personal</Link>.
-                      Där kopplas inloggningen till personen, så att uttag och verktyg registreras på rätt namn.
+                      Alla användare här finns automatiskt med under{' '}
+                      <Link href="/verktyg/personal" className="font-medium text-blue-700 hover:underline">Verktyg → Personal</Link>,
+                      så att uttag och verktyg registreras på rätt namn. Där kan du också lägga upp personal som inte behöver någon inloggning.
                       {!hasRental && ' Nya användare här får rollen Tekniker, som du kan ändra.'}
                     </p>
                   </div>
