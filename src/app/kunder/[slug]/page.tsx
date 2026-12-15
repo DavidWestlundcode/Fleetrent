@@ -4,10 +4,10 @@ import { notFound } from 'next/navigation';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import PublicHeader from '@/components/public/PublicHeader';
 import PublicFooter from '@/components/public/PublicFooter';
-import JsonLd from '@/components/public/JsonLd';
+import Breadcrumbs from '@/components/public/Breadcrumbs';
 import { LinkCards } from '@/components/public/PageCta';
 import { CUSTOMER_CASES } from '@/lib/customer-cases';
-import { breadcrumbJsonLd, pageMetadata } from '@/lib/seo';
+import { pageMetadata } from '@/lib/seo';
 
 export const dynamicParams = false;
 
@@ -28,30 +28,17 @@ export default async function KundCasePage({ params }: { params: Promise<{ slug:
   if (!c) notFound();
 
   const crumbs = [
-    { name: 'Start', path: '/' },
     { name: 'Kunder', path: '/kunder' },
     { name: c.name, path: `/kunder/${c.slug}` },
   ];
 
   return (
     <div className="min-h-screen bg-white">
-      <JsonLd data={breadcrumbJsonLd(crumbs)} />
       <PublicHeader />
 
       <main className="pt-32 pb-24 px-6">
         <div className="max-w-3xl mx-auto">
-          <nav aria-label="Brödsmulor" className="mb-8 text-[13px] text-slate-400">
-            <ol className="flex flex-wrap items-center gap-1.5">
-              {crumbs.map((cr, i) => (
-                <li key={cr.path} className="flex items-center gap-1.5">
-                  {i > 0 && <span aria-hidden="true">/</span>}
-                  {i < crumbs.length - 1
-                    ? <Link href={cr.path} className="hover:text-slate-700 transition-colors">{cr.name}</Link>
-                    : <span aria-current="page" className="text-slate-600">{cr.name}</span>}
-                </li>
-              ))}
-            </ol>
-          </nav>
+          <Breadcrumbs crumbs={crumbs} className="mb-8" />
 
           {/* Header */}
           <div className="mb-12">

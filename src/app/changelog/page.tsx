@@ -50,7 +50,7 @@ const entries = [
 
 export default function ChangelogPage() {
   return (
-    <PublicLayout title="Changelog">
+    <PublicLayout title="Changelog" breadcrumbs={[{ name: 'Changelog', path: '/changelog' }]}>
       <p className="text-lg text-slate-500 mb-10">Senaste uppdateringar och förbättringar av FleetOS.</p>
       <div className="not-prose space-y-8">
         {entries.map(({ version, date, items }) => (

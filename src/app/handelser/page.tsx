@@ -9,7 +9,7 @@ export const revalidate = 300;
 export const metadata: Metadata = pageMetadata({
   path: '/handelser',
   title: 'Senaste händelserna',
-  description: 'Nyheter och händelser från FleetOS: nya kunder, funktioner och milstolpar i uthyrningssystemet.',
+  description: 'Nyheter och händelser från FleetOS: nya kunder, nya funktioner och milstolpar i uthyrningssystemet för maskinuthyrare, truckuthyrare och liftuthyrare.',
 });
 
 export default async function HandelserPage() {
@@ -21,7 +21,7 @@ export default async function HandelserPage() {
     .order('event_date', { ascending: false });
 
   return (
-    <PublicLayout title="Senaste händelserna">
+    <PublicLayout title="Senaste händelserna" breadcrumbs={[{ name: 'Händelser', path: '/handelser' }]}>
       <p className="text-lg text-slate-500 mb-10">Nyheter, milstolpar och uppdateringar från FleetOS.</p>
       <div className="not-prose space-y-6">
         {(events ?? []).map((event) => (

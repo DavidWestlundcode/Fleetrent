@@ -19,7 +19,7 @@ const items = [
 
 export default function RoadmapPage() {
   return (
-    <PublicLayout title="Roadmap">
+    <PublicLayout title="Roadmap" breadcrumbs={[{ name: 'Roadmap', path: '/roadmap' }]}>
       <p className="text-lg text-slate-500 mb-10">Vad vi arbetar med härnäst. Inget av detta är tillgängligt ännu – se <a href="/funktioner">funktionssidan</a> för det som finns i dag. Har du ett förslag? <a href="/kontakt">Kontakta oss</a>.</p>
       <div className="not-prose space-y-4">
         {items.map(({ label, title, desc }) => (

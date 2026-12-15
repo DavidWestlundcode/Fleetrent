@@ -7,7 +7,7 @@ export const revalidate = 86400;
 export const metadata: Metadata = pageMetadata({
   path: '/villkor',
   title: 'Användarvillkor',
-  description: 'Användarvillkor för FleetOS, uthyrningssystemet från DSE ENTERPRISE AB.',
+  description: 'Användarvillkor för FleetOS, uthyrningssystemet från DSE ENTERPRISE AB: konto, tillåten användning, priser, uppsägning och ansvarsbegränsning.',
 });
 
 const sections = [
@@ -24,7 +24,7 @@ const sections = [
 
 export default function VillkorPage() {
   return (
-    <PublicLayoutWithTOC title="Användarvillkor" updated="Senast uppdaterad: juni 2026" sections={sections}>
+    <PublicLayoutWithTOC title="Användarvillkor" updated="Senast uppdaterad: juni 2026" sections={sections} breadcrumbs={[{ name: 'Användarvillkor', path: '/villkor' }]}>
       <h2 id="tjansten" className="text-lg font-semibold text-slate-900 mt-0 mb-3">1. Tjänsten</h2>
       <p className="mb-4">FleetOS tillhandahålls av DSE ENTERPRISE AB som en molnbaserad tjänst (SaaS) för hantering av maskinflottor. Användning av tjänsten innebär att du accepterar dessa villkor.</p>
 

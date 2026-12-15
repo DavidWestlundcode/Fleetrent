@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { PLANS } from '@/lib/plans';
 
 // Vercel serves www.fleetos.se as the primary domain (fleetos.se redirects there), so every
 // canonical, sitemap entry and structured-data URL must use the www host to match.
@@ -91,18 +92,150 @@ export function faqJsonLd(faqs: { q: string; a: string }[]) {
   };
 }
 
+// Stable @id values so every page's structured data points at the same entities.
+const ORG_ID = `${SITE_URL}/#organization`;
+const WEBSITE_ID = `${SITE_URL}/#website`;
+const SOFTWARE_ID = `${SITE_URL}/#software`;
+
+export const FOUNDERS = [
+  { id: `${SITE_URL}/om-oss#david-vestlund`, name: 'David Vestlund', image: '/david-profilbild.jpg' },
+  { id: `${SITE_URL}/om-oss#elias-morberg`, name: 'Elias Morberg', image: '/elias-profilbild.jpg' },
+];
+
 export function organizationJsonLd() {
   return {
     '@context': 'https://schema.org',
     '@type': 'Organization',
-    '@id': `${SITE_URL}/#organization`,
+    '@id': ORG_ID,
     name: SITE_NAME,
     legalName: COMPANY.legalName,
     url: SITE_URL,
-    logo: `${SITE_URL}/logo.png`,
+    // Square version of /logo.png: logos are shown small and square in search results.
+    logo: { '@type': 'ImageObject', url: `${SITE_URL}/logo-square.png`, width: 512, height: 512 },
+    description: 'FleetOS är ett svenskt uthyrningssystem för företag som hyr ut maskiner, truckar och liftar. Utvecklas av DSE ENTERPRISE AB.',
     email: COMPANY.email,
     identifier: { '@type': 'PropertyValue', propertyID: 'Organisationsnummer', value: COMPANY.orgNumber },
     address: { '@type': 'PostalAddress', addressCountry: 'SE' },
+    areaServed: { '@type': 'Country', name: 'Sverige' },
+    founder: FOUNDERS.map((f) => ({ '@type': 'Person', '@id': f.id, name: f.name })),
+    contactPoint: [
+      { '@type': 'ContactPoint', contactType: 'sales', email: COMPANY.email, availableLanguage: ['sv'] },
+      { '@type': 'ContactPoint', contactType: 'customer support', email: COMPANY.email, availableLanguage: ['sv'] },
+    ],
     sameAs: [COMPANY.instagram],
+  };
+}
+
+/**
+ * The FleetOS product. One entity with one @id on / (price range) and /priser (each plan).
+ * Prices come from src/lib/plans.ts, the same list /priser shows.
+ */
+export function softwareApplicationJsonLd({ planOffers = false }: { planOffers?: boolean } = {}) {
+  const priser = absoluteUrl('/priser');
+  const prices = PLANS.map((p) => p.price);
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    '@id': SOFTWARE_ID,
+    name: SITE_NAME,
+    applicationCategory: 'BusinessApplication',
+    operatingSystem: 'Web',
+    url: SITE_URL,
+    inLanguage: 'sv-SE',
+    description: 'Uthyrningssystem för företag som hyr ut maskiner, truckar och liftar: order, hyresavtal, utlämning och retur med QR-kod, service och fakturaunderlag till Fortnox.',
+    publisher: { '@id': ORG_ID },
+    offers: planOffers
+      ? PLANS.map((p) => ({
+          '@type': 'Offer',
+          name: p.name,
+          url: priser,
+          price: String(p.price),
+          priceCurrency: 'SEK',
+          availability: 'https://schema.org/InStock',
+          priceSpecification: {
+            '@type': 'UnitPriceSpecification',
+            price: String(p.price),
+            priceCurrency: 'SEK',
+            billingDuration: 'P1M',
+            unitCode: 'MON',
+            valueAddedTaxIncluded: false,
+          },
+        }))
+      : {
+          '@type': 'AggregateOffer',
+          priceCurrency: 'SEK',
+          lowPrice: String(Math.min(...prices)),
+          highPrice: String(Math.max(...prices)),
+          offerCount: String(PLANS.length),
+          url: priser,
+        },
+  };
+}
+
+export function websiteJsonLd() {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    '@id': WEBSITE_ID,
+    name: SITE_NAME,
+    url: SITE_URL,
+    inLanguage: 'sv-SE',
+    publisher: { '@id': ORG_ID },
+  };
+}
+
+/** /om-oss: the page, and the founders it shows. */
+export function aboutPageJsonLd({ name }: { name: string }) {
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'AboutPage',
+        '@id': `${absoluteUrl('/om-oss')}#webpage`,
+        url: absoluteUrl('/om-oss'),
+        name,
+        inLanguage: 'sv-SE',
+        isPartOf: { '@id': WEBSITE_ID },
+        about: { '@id': ORG_ID },
+        mainEntity: { '@id': ORG_ID },
+      },
+      ...FOUNDERS.map((f) => ({
+        '@type': 'Person',
+        '@id': f.id,
+        name: f.name,
+        jobTitle: 'Grundare',
+        image: absoluteUrl(f.image),
+        worksFor: { '@id': ORG_ID },
+      })),
+    ],
+  };
+}
+
+/** A published event on /handelser/<id>. */
+export function eventPostingJsonLd(e: {
+  id: string;
+  title: string;
+  description: string | null;
+  meta_description?: string | null;
+  event_date: string;
+  image_url: string | null;
+}) {
+  const url = absoluteUrl(`/handelser/${e.id}`);
+  const date = e.event_date.slice(0, 10);
+  // A short summary, not the whole body: the meta description, else the first paragraph.
+  const description = e.meta_description || e.description?.split(/\n\s*\n/)[0]?.trim();
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    '@id': `${url}#article`,
+    mainEntityOfPage: url,
+    headline: e.title,
+    ...(description && { description }),
+    datePublished: date,
+    inLanguage: 'sv-SE',
+    image: e.image_url || absoluteUrl('/opengraph-image'),
+    author: { '@id': ORG_ID },
+    publisher: { '@id': ORG_ID },
+    isPartOf: { '@id': WEBSITE_ID },
   };
 }

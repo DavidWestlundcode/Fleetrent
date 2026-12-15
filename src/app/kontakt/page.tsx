@@ -6,7 +6,7 @@ export const revalidate = 86400;
 
 export const metadata: Metadata = pageMetadata({
   path: '/kontakt',
-  title: 'Kontakta oss',
+  title: 'Kontakta oss – demo, support och priser',
   description: 'Kontakta FleetOS om demo, priser, support eller press. Vi svarar normalt inom en arbetsdag. DSE ENTERPRISE AB, org.nr 559510-0248.',
 });
 

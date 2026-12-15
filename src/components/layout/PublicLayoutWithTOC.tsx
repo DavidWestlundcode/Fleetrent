@@ -1,5 +1,7 @@
 import PublicHeader from '@/components/public/PublicHeader';
 import PublicFooter from '@/components/public/PublicFooter';
+import Breadcrumbs from '@/components/public/Breadcrumbs';
+import type { Crumb } from '@/lib/seo';
 
 interface TocSection {
   id: string;
@@ -11,11 +13,14 @@ export default function PublicLayoutWithTOC({
   updated,
   sections,
   children,
+  breadcrumbs,
 }: {
   title: string;
   updated?: string;
   sections: TocSection[];
   children: React.ReactNode;
+  /** Trail after "Start". Rendered visibly and as BreadcrumbList JSON-LD. */
+  breadcrumbs?: Crumb[];
 }) {
   return (
     <div className="min-h-screen bg-white flex flex-col">
@@ -23,6 +28,7 @@ export default function PublicLayoutWithTOC({
 
       <main className="flex-1 w-full pt-32 pb-20 px-6">
         <div className="max-w-5xl mx-auto">
+          {breadcrumbs && <Breadcrumbs crumbs={breadcrumbs} />}
           {/* CSS-only entrance (see PublicLayout) so the H1 is visible without waiting for hydration. */}
           <div className="animate-fade-up">
             <h1 className="text-[34px] sm:text-[40px] font-bold text-slate-900 tracking-tight leading-tight mb-3">

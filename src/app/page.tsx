@@ -9,7 +9,7 @@ import PublicFooter from '@/components/public/PublicFooter';
 import FAQSection from '@/components/public/FAQSection';
 import LatestEventsSection from '@/components/public/LatestEventsSection';
 import JsonLd from '@/components/public/JsonLd';
-import { SITE_URL, organizationJsonLd, pageMetadata } from '@/lib/seo';
+import { organizationJsonLd, pageMetadata, softwareApplicationJsonLd, websiteJsonLd } from '@/lib/seo';
 
 export const metadata: Metadata = pageMetadata({
   path: '/',
@@ -22,38 +22,8 @@ export const metadata: Metadata = pageMetadata({
 // admin writes and at most every 5 minutes.
 export const revalidate = 300;
 
-// Prices mirror the plans on /priser (visible on the site) — keep them in sync.
-const jsonLd = [
-  organizationJsonLd(),
-  {
-    '@context': 'https://schema.org',
-    '@type': 'WebSite',
-    '@id': `${SITE_URL}/#website`,
-    name: 'FleetOS',
-    url: SITE_URL,
-    inLanguage: 'sv-SE',
-    publisher: { '@id': `${SITE_URL}/#organization` },
-  },
-  {
-    '@context': 'https://schema.org',
-    '@type': 'SoftwareApplication',
-    name: 'FleetOS',
-    applicationCategory: 'BusinessApplication',
-    operatingSystem: 'Web',
-    url: SITE_URL,
-    inLanguage: 'sv-SE',
-    description: 'Uthyrningssystem för företag som hyr ut maskiner, truckar och liftar: order, hyresavtal, utlämning och retur med QR-kod, service och fakturaunderlag till Fortnox.',
-    offers: {
-      '@type': 'AggregateOffer',
-      priceCurrency: 'SEK',
-      lowPrice: '1495',
-      highPrice: '3999',
-      offerCount: '3',
-      url: `${SITE_URL}/priser`,
-    },
-    publisher: { '@id': `${SITE_URL}/#organization` },
-  },
-];
+// Prices come from src/lib/plans.ts, the same list /priser shows.
+const jsonLd = [organizationJsonLd(), websiteJsonLd(), softwareApplicationJsonLd()];
 
 
 /*
@@ -261,7 +231,7 @@ export default function LandingPage() {
             width={450}
             height={631}
             sizes="(min-width: 640px) 320px, 64vw"
-            priority
+            preload
             className="hero-phone lg:hidden absolute -z-10 right-[-20%] sm:right-[-4%] top-[76px] sm:top-[96px] w-[64%] sm:w-[42%] max-w-[340px] h-auto"
           />
           <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-20 sm:gap-24 lg:gap-6 items-center">
@@ -288,7 +258,9 @@ export default function LandingPage() {
                   width={2752}
                   height={1916}
                   sizes="(min-width: 1024px) 1130px, 125vw"
-                  priority
+                  // Desktop-only LCP image. Lazy (the default) so phones, where the wrapper is
+                  // display:none, never download it; fetchPriority still puts it first on desktop.
+                  fetchPriority="high"
                   quality={90}
                   className="hero-devices absolute left-0 top-[-29.81%] w-[125.55%] max-w-none h-auto"
                 />

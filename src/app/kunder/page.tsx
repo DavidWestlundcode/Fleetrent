@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ArrowRight, Check } from 'lucide-react';
 import PublicHeader from '@/components/public/PublicHeader';
 import PublicFooter from '@/components/public/PublicFooter';
+import Breadcrumbs from '@/components/public/Breadcrumbs';
 import { AnimateIn } from '@/components/ui/AnimateIn';
 import { CUSTOMER_CASES } from '@/lib/customer-cases';
 import { pageMetadata } from '@/lib/seo';
@@ -20,6 +21,7 @@ export default function KunderPage() {
 
       <div className="pt-32 pb-24 px-6">
         <div className="max-w-5xl mx-auto">
+          <Breadcrumbs crumbs={[{ name: 'Kunder', path: '/kunder' }]} className="mb-8" />
 
           {/* Header */}
           <div className="text-center mb-16">
@@ -28,7 +30,7 @@ export default function KunderPage() {
               Så använder företag FleetOS
             </h1>
             <p className="text-[17px] text-slate-500 max-w-lg mx-auto leading-relaxed">
-              Maskinuthyrningsföretag som digitaliserat sin verksamhet med FleetOS — från flotta och order till fakturering.
+              Maskinuthyrningsföretag som digitaliserat sin verksamhet med FleetOS — från flotta och order till fakturaunderlag.
             </p>
           </div>
 

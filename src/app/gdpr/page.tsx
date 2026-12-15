@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { pageMetadata } from '@/lib/seo';
 import PublicLayoutWithTOC from '@/components/layout/PublicLayoutWithTOC';
 
@@ -22,9 +23,14 @@ const rights = [
 const processors = [
   { name: 'Supabase Inc.', country: 'USA (EU-region)', purpose: 'Databas och autentisering', safeguard: 'Standardavtalsklausuler (SCC)' },
   { name: 'Vercel Inc.', country: 'USA', purpose: 'Hosting och driftsättning', safeguard: 'Standardavtalsklausuler (SCC)' },
-  { name: 'OpenAI LLC', country: 'USA', purpose: 'AI-funktioner (maskinsökning)', safeguard: 'Standardavtalsklausuler (SCC)' },
+  { name: 'Upstash Inc.', country: 'USA (EU-region)', purpose: 'Hastighetsbegränsning och tillfällig data för demon', safeguard: 'Standardavtalsklausuler (SCC)' },
+  { name: 'Resend Inc.', country: 'USA', purpose: 'E-postutskick (inbjudningar, notiser och formulärsvar)', safeguard: 'Standardavtalsklausuler (SCC)' },
+  { name: 'OpenAI LLC', country: 'USA', purpose: 'AI-funktioner (maskinsökning och analys av typskyltsbilder)', safeguard: 'Standardavtalsklausuler (SCC)' },
   { name: 'Fortnox AB', country: 'Sverige', purpose: 'Bokföringsintegration (om aktiverad)', safeguard: 'Inom EU/EES' },
   { name: 'Zigned', country: 'Sverige', purpose: 'E-signering av avtal (om aktiverad)', safeguard: 'Inom EU/EES' },
+  { name: 'Serviceprotokoll', country: 'Sverige', purpose: 'Import av maskiner och kunder (om aktiverad)', safeguard: 'Inom EU/EES' },
+  { name: 'Google Ireland Ltd', country: 'Irland/USA', purpose: 'Annonsmätning på publika sidor, endast med samtycke', safeguard: 'EU–US Data Privacy Framework' },
+  { name: 'Meta Platforms Ireland Ltd', country: 'Irland/USA', purpose: 'Annonsmätning på publika sidor, endast med samtycke', safeguard: 'EU–US Data Privacy Framework' },
 ];
 
 const legalBases = [
@@ -51,7 +57,7 @@ const sections = [
 
 export default function GdprPage() {
   return (
-    <PublicLayoutWithTOC title="GDPR & Dataskydd" updated="Senast uppdaterad: juni 2026" sections={sections}>
+    <PublicLayoutWithTOC title="GDPR & Dataskydd" updated="Senast uppdaterad: december 2026" sections={sections} breadcrumbs={[{ name: 'GDPR', path: '/gdpr' }]}>
       <p className="text-lg text-slate-500 mb-10">
         FleetOS behandlar personuppgifter i enlighet med EU:s dataskyddsförordning (GDPR, 2016/679). Den här sidan beskriver vad vi samlar in, varför, hur länge vi sparar det och vilka rättigheter du har.
       </p>
@@ -103,8 +109,8 @@ export default function GdprPage() {
       {/* 3. Ändamål och laglig grund */}
       <h2 id="andamal">3. Ändamål och laglig grund</h2>
       <p className="mb-4">Vi behandlar personuppgifter enbart för specificerade ändamål med stöd av laglig grund enligt GDPR artikel 6.</p>
-      <div className="not-prose mb-8 overflow-hidden rounded-xl border border-slate-200">
-        <table className="w-full text-sm">
+      <div className="not-prose mb-8 overflow-x-auto rounded-xl border border-slate-200">
+        <table className="w-full min-w-[560px] text-sm">
           <thead className="bg-slate-50 border-b border-slate-200">
             <tr>
               <th className="text-left px-4 py-3 font-semibold text-slate-900">Ändamål</th>
@@ -146,8 +152,11 @@ export default function GdprPage() {
       <p className="mb-4">
         Vi anlitar ett antal underbiträden för att tillhandahålla tjänsten. Samtliga är bundna av personuppgiftsbiträdesavtal och får endast behandla uppgifter enligt våra instruktioner.
       </p>
-      <div className="not-prose mb-8 overflow-hidden rounded-xl border border-slate-200">
-        <table className="w-full text-sm">
+      <p className="mb-4">
+        Google och Meta används bara på våra publika webbsidor för att mäta annonser, och bara om du har godkänt marknadsföringscookies. De används aldrig inne i FleetOS-appen. Läs mer under Cookies i vår <Link href="/integritetspolicy#cookies" className="text-blue-600 hover:underline">integritetspolicy</Link>.
+      </p>
+      <div className="not-prose mb-8 overflow-x-auto rounded-xl border border-slate-200">
+        <table className="w-full min-w-[560px] text-sm">
           <thead className="bg-slate-50 border-b border-slate-200">
             <tr>
               <th className="text-left px-4 py-3 font-semibold text-slate-900">Leverantör</th>
@@ -172,7 +181,7 @@ export default function GdprPage() {
       {/* 6. Internationella överföringar */}
       <h2 id="internationella-overforingar">6. Internationella överföringar</h2>
       <p className="mb-8">
-        Vissa underbiträden (Supabase, Vercel, OpenAI) är etablerade i USA. Överföringar till dessa sker med stöd av EU-kommissionens standardavtalsklausuler (SCC) enligt GDPR artikel 46(2)(c), vilket säkerställer en adekvat skyddsnivå för dina uppgifter.
+        Vissa underbiträden (Supabase, Vercel, Upstash, Resend, OpenAI) är etablerade i USA. Överföringar till dessa sker med stöd av EU-kommissionens standardavtalsklausuler (SCC) enligt GDPR artikel 46(2)(c), vilket säkerställer en adekvat skyddsnivå för dina uppgifter. Google och Meta är certifierade enligt EU–US Data Privacy Framework, som EU-kommissionen har bedömt ger en adekvat skyddsnivå (artikel 45).
       </p>
 
       {/* 7. Datasäkerhet */}

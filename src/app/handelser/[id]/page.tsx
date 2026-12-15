@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
 import { createPublicClient } from '@/lib/supabase/public';
 import PublicHeader from '@/components/public/PublicHeader';
 import PublicFooter from '@/components/public/PublicFooter';
-import { absoluteUrl } from '@/lib/seo';
+import Breadcrumbs from '@/components/public/Breadcrumbs';
+import JsonLd from '@/components/public/JsonLd';
+import { absoluteUrl, eventPostingJsonLd } from '@/lib/seo';
 
 export const revalidate = 300;
 
@@ -52,13 +52,15 @@ export default async function HandelsePage({ params }: { params: Promise<{ id: s
 
   return (
     <div className="min-h-screen bg-white">
+      <JsonLd data={eventPostingJsonLd(event)} />
       <PublicHeader />
 
       <div className="pt-32 pb-24 px-6">
         <div className="max-w-2xl mx-auto">
-          <Link href="/handelser" className="inline-flex items-center gap-1.5 text-[13px] text-slate-500 hover:text-slate-700 mb-8">
-            <ArrowLeft className="w-3.5 h-3.5" /> Alla händelser
-          </Link>
+          <Breadcrumbs
+            crumbs={[{ name: 'Händelser', path: '/handelser' }, { name: event.title, path: `/handelser/${event.id}` }]}
+            className="mb-8"
+          />
 
           {event.image_url && (
             <img src={event.image_url} alt={event.title} className="w-full aspect-video object-cover rounded-2xl border border-slate-200 mb-8" />

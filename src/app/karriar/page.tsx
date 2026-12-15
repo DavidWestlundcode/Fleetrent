@@ -5,7 +5,7 @@ import AnsokanForm from './AnsokanForm';
 
 export const metadata: Metadata = pageMetadata({
   path: '/karriar',
-  title: 'Karriär',
+  title: 'Karriär – jobba med FleetOS',
   description: 'Jobba med FleetOS. Vi söker en mötesbokare som bokar demomöten med företag som hyr ut maskiner, truckar och liftar. Ansök direkt på sidan.',
 });
 
@@ -13,7 +13,7 @@ export const revalidate = 86400;
 
 export default function KarriarPage() {
   return (
-    <PublicLayout title="Karriär">
+    <PublicLayout title="Karriär" breadcrumbs={[{ name: 'Karriär', path: '/karriar' }]}>
       <p className="text-lg text-slate-500 mb-10">
         Vi är ett litet och fokuserat team som bygger produkter vi är stolta över. Just nu söker vi en mötesbokare.
       </p>

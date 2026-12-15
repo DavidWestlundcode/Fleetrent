@@ -41,7 +41,7 @@ const layers = [
     title: 'Autentisering och sessioner',
     items: [
       { label: 'Supabase Auth', desc: 'Autentisering hanteras av Supabase med säkra JWT-tokens. Tokens förnyas automatiskt och är kortlivade.' },
-      { label: 'Sessionskontroll', desc: 'Inaktiva sessioner avslutas automatiskt. Inloggning kräver alltid verifiering via e-post.' },
+      { label: 'Sessionskontroll', desc: 'Skyddade sidor och API-anrop kontrollerar inloggningen på servern innan något visas eller ändras. Inbjudna användare aktiverar sitt konto via en personlig länk i e-post.' },
       { label: 'Lösenordspolicy', desc: 'Minimikrav på lösenordsstyrka tillämpas. Lösenordsåterställning sker via verifierad e-postlänk.' },
     ],
   },
@@ -62,7 +62,7 @@ const layers = [
     ),
     title: 'API-säkerhet',
     items: [
-      { label: 'Rate limiting', desc: 'Alla API-endpoints har hastighetsbegränsning per IP. Kontaktformulär begränsas till 5 anrop/10 min, webhooks till 100 anrop/min.' },
+      { label: 'Rate limiting', desc: 'Publika formulär och webhooks har hastighetsbegränsning per IP: kontaktformuläret 5 anrop per 10 minuter, webhooks 100 anrop per minut. Känsliga åtgärder i appen – AI-anrop, Fortnox, e-signering och användaradministration – begränsas per användare.' },
       { label: 'Webhook-signering', desc: 'Inkommande webhooks (Zigned) verifieras mot en signaturhemlighet innan de behandlas. Osignerade anrop avvisas med HTTP 401.' },
       { label: 'Inputvalidering', desc: 'All extern input valideras och saneras på serversidan. Fältlängder begränsas, format kontrolleras och SQL-injektioner förhindras via parameteriserade queries.' },
     ],
@@ -71,7 +71,7 @@ const layers = [
 
 export default function SakerhetPage() {
   return (
-    <PublicLayout title="Säkerhet" narrow>
+    <PublicLayout title="Säkerhet" narrow breadcrumbs={[{ name: 'Säkerhet', path: '/sakerhet' }]}>
       <p className="text-lg text-slate-500 mb-10">
         Säkerhet är inbyggt i varje lager av FleetOS — från infrastruktur till applikationskod. Här beskriver vi hur vi skyddar din data i praktiken.
       </p>

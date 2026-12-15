@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
-import { SITE_URL, pageMetadata } from '@/lib/seo';
+import { faqJsonLd, pageMetadata, softwareApplicationJsonLd } from '@/lib/seo';
+import { PLANS } from '@/lib/plans';
 import Link from 'next/link';
 import { Check, ArrowRight, PenLine } from 'lucide-react';
 import PublicHeader from '@/components/public/PublicHeader';
 import PublicFooter from '@/components/public/PublicFooter';
+import JsonLd from '@/components/public/JsonLd';
 
 export const metadata: Metadata = pageMetadata({
   path: '/priser',
@@ -38,52 +40,6 @@ const FAQS = [
   },
 ];
 
-const jsonLd = {
-  '@context': 'https://schema.org',
-  '@type': 'Product',
-  name: 'FleetOS',
-  description: 'Maskinuthyrningssystem för uthyrningsföretag i Sverige.',
-  offers: [
-    {
-      '@type': 'Offer',
-      name: 'Start',
-      priceCurrency: 'SEK',
-      price: '1495',
-      priceValidUntil: `${new Date().getFullYear() + 1}-12-31`,
-      availability: 'https://schema.org/InStock',
-      url: `${SITE_URL}/priser`,
-    },
-    {
-      '@type': 'Offer',
-      name: 'Basic',
-      priceCurrency: 'SEK',
-      price: '2499',
-      priceValidUntil: `${new Date().getFullYear() + 1}-12-31`,
-      availability: 'https://schema.org/InStock',
-      url: `${SITE_URL}/priser`,
-    },
-    {
-      '@type': 'Offer',
-      name: 'Premium',
-      priceCurrency: 'SEK',
-      price: '3999',
-      priceValidUntil: `${new Date().getFullYear() + 1}-12-31`,
-      availability: 'https://schema.org/InStock',
-      url: `${SITE_URL}/priser`,
-    },
-  ],
-};
-
-const faqJsonLd = {
-  '@context': 'https://schema.org',
-  '@type': 'FAQPage',
-  mainEntity: FAQS.map(({ q, a }) => ({
-    '@type': 'Question',
-    name: q,
-    acceptedAnswer: { '@type': 'Answer', text: a },
-  })),
-};
-
 const STANDARD_FEATURES = [
   'Hela plattformen inkluderad',
   'Uthyrningsorder & hyresavtal',
@@ -95,41 +51,10 @@ const STANDARD_FEATURES = [
   'E-signering av hyresavtal*',
 ];
 
-const PLANS = [
-  {
-    name: 'Start',
-    price: 1495,
-    usersIncluded: 2,
-    extraUserPrice: 349,
-    machines: 'Upp till 100',
-    support: 'Standard',
-    highlighted: false,
-  },
-  {
-    name: 'Basic',
-    price: 2499,
-    usersIncluded: 5,
-    extraUserPrice: 305,
-    machines: 'Upp till 100',
-    support: 'Standard',
-    highlighted: true,
-  },
-  {
-    name: 'Premium',
-    price: 3999,
-    usersIncluded: 10,
-    extraUserPrice: 99,
-    machines: 'Obegränsat',
-    support: 'Prioriterad',
-    highlighted: false,
-  },
-];
-
 export default function PriserPage() {
   return (
     <div className="min-h-screen bg-white">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />
+      <JsonLd data={[softwareApplicationJsonLd({ planOffers: true }), faqJsonLd(FAQS)]} />
       <PublicHeader />
 
       <div className="pt-32 pb-24 px-6">
@@ -137,11 +62,11 @@ export default function PriserPage() {
 
           {/* Header */}
           <div className="text-center mb-16">
-            <h1 className="text-[48px] font-bold text-slate-900 tracking-tight leading-tight mb-4">
-              Enkla, transparenta priser
+            <h1 className="text-[34px] sm:text-[48px] font-bold text-balance text-slate-900 tracking-tight leading-tight mb-4">
+              Priser för FleetOS uthyrningssystem
             </h1>
             <p className="text-[17px] text-slate-500 max-w-lg mx-auto leading-relaxed">
-              FleetOS är affärssystemet byggt specifikt för maskinuthyrning. Välj den plan som passar ditt företag — ingen bindningstid, ingen installationsavgift.
+              FleetOS är uthyrningssystemet för företag som hyr ut maskiner, truckar och liftar. Välj den plan som passar ditt företag — ingen bindningstid, ingen installationsavgift.
             </p>
           </div>
 

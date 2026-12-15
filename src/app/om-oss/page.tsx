@@ -2,26 +2,28 @@ import Image from 'next/image';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import JsonLd from '@/components/public/JsonLd';
-import { organizationJsonLd, pageMetadata } from '@/lib/seo';
+import { aboutPageJsonLd, organizationJsonLd, pageMetadata } from '@/lib/seo';
 import PublicLayout from '@/components/layout/PublicLayout';
 
 export const revalidate = 86400;
 
+const TITLE = 'Om oss – företaget bakom FleetOS';
+
 export const metadata: Metadata = pageMetadata({
   path: '/om-oss',
-  title: 'Om oss – företaget bakom FleetOS',
+  title: TITLE,
   description: 'FleetOS utvecklas av DSE ENTERPRISE AB (org.nr 559510-0248), ett svenskt teknikbolag som bygger uthyrningssystem för maskiner, truckar och liftar.',
 });
 
 export default function OmOssPage() {
   return (
     <PublicLayout title="Om oss" breadcrumbs={[{ name: 'Om oss', path: '/om-oss' }]}>
-      <JsonLd data={organizationJsonLd()} />
+      <JsonLd data={[organizationJsonLd(), aboutPageJsonLd({ name: TITLE })]} />
       <p className="text-lg text-slate-500 mb-8">
         FleetOS är en produkt från DSE ENTERPRISE AB — ett svenskt teknikbolag med fokus på smarta verktyg för maskinuthyrningsbranschen.
       </p>
       <p className="mb-6">
-        Vi grundades med målet att modernisera en bransch där pappersblanketter och kalkylblad fortfarande är norm. Vår plattform ger maskinuthyrare full kontroll över sin flotta — från offert och avtal till fakturering och servicehistorik — i ett och samma system.
+        Vi grundades med målet att modernisera en bransch där pappersblanketter och kalkylblad fortfarande är norm. Vår plattform ger maskinuthyrare full kontroll över sin flotta — från bokning och avtal till fakturaunderlag och servicehistorik — i ett och samma system.
       </p>
       <div className="not-prose flex items-center justify-center gap-10 sm:gap-16 my-12">
         <div className="flex flex-col items-center gap-3">
@@ -57,7 +59,7 @@ export default function OmOssPage() {
       <div className="not-prose mt-2 mb-10 grid grid-cols-1 sm:grid-cols-3 gap-4">
         {[
           { title: 'Byggt för branschen', desc: 'FleetOS är utformat specifikt för maskinuthyrning — inte en generisk plattform som anpassats i efterhand.' },
-          { title: 'Automatiserade flöden', desc: 'Från orderhantering till signerade avtal och fakturaunderlag — utan manuella mellansteg.' },
+          { title: 'Automatiserade flöden', desc: 'Order, signerat avtal och fakturaunderlag hänger ihop, så samma uppgifter behöver bara skrivas in en gång.' },
           { title: 'Enkel att använda', desc: 'Ett gränssnitt som personalen faktiskt vill använda, utan lång inlärningstid eller konsulthjälp.' },
         ].map(({ title, desc }) => (
           <div key={title} className="p-5 bg-blue-50 border border-blue-100 rounded-xl">
