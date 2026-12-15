@@ -1,4 +1,7 @@
 import type { Metadata } from 'next';
+import { appViewport } from '@/lib/viewport';
+
+export const viewport = appViewport;
 
 // Account confirmation / password reset — never useful in search results.
 export const metadata: Metadata = {

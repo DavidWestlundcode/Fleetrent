@@ -1,6 +1,9 @@
 import Sidebar from '@/components/layout/Sidebar';
 import { AppInitializer } from '@/components/AppInitializer';
 import { MobileNavProvider, MobileOverlay } from '@/components/layout/MobileNav';
+import { appViewport } from '@/lib/viewport';
+
+export const viewport = appViewport;
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (

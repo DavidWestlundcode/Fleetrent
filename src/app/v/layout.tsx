@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { VerktygGate } from '@/components/verktyg/Gate';
+import { appViewport } from '@/lib/viewport';
 
 // What a scanned QR label opens: https://www.fleetos.se/v/<tool id>
 export const metadata: Metadata = {
@@ -8,6 +9,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  ...appViewport,
   themeColor: '#0B1120',
 };
 

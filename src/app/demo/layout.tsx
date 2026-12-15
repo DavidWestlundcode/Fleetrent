@@ -1,5 +1,8 @@
 import type { Metadata } from 'next';
 import { pageMetadata } from '@/lib/seo';
+import { appViewport } from '@/lib/viewport';
+
+export const viewport = appViewport;
 
 // The interactive demo is the app UI filled with example data: useful for visitors who
 // click through from the site, but not a page that should rank (its H1 is "Dashboard" and
