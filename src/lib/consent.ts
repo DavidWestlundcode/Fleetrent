@@ -17,7 +17,7 @@ export type Consent = { marketing: boolean; at: string };
 const MARKETING_PREFIXES = [
   '/funktioner', '/uthyrning', '/integrationer', '/priser', '/kunder', '/kom-igang', '/om-oss',
   '/kontakt', '/sakerhet', '/handelser', '/changelog', '/roadmap', '/press', '/karriar', '/villkor',
-  '/integritetspolicy', '/gdpr', '/skraddarsydd-dashboard', '/verktygshantering', '/demo',
+  '/integritetspolicy', '/gdpr', '/skraddarsydd-dashboard', '/verktygshantering', '/mallar', '/demo',
 ];
 
 export function isMarketingPath(pathname: string | null): boolean {

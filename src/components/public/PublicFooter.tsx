@@ -7,6 +7,7 @@ const FOOTER_COLUMNS = [
     { label: 'Funktioner', href: '/funktioner' },
     { label: 'Priser', href: '/priser' },
     { label: 'Verktygshantering', href: '/verktygshantering' },
+    { label: 'Excel-mall för verktyg', href: '/mallar/inventarielista-verktyg' },
     { label: 'Skräddarsydda system', href: '/skraddarsydd-dashboard' },
     { label: 'Fortnox-integration', href: '/integrationer/fortnox' },
     { label: 'Serviceprotokoll-integration', href: '/integrationer/serviceprotokoll' },

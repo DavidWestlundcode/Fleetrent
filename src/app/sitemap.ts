@@ -9,11 +9,12 @@ import { createPublicClient } from '@/lib/supabase/public';
 // Excluded on purpose: /login and /demo (noindex), app routes (behind auth).
 const PAGES: { path: string; lastModified: string }[] = [
   { path: '/', lastModified: '2026-12-15' },
-  { path: '/funktioner', lastModified: '2026-10-07' },
+  { path: '/funktioner', lastModified: '2026-12-15' },
   { path: '/uthyrning/truckar', lastModified: '2026-10-07' },
-  { path: '/uthyrning/byggmaskiner', lastModified: '2026-10-07' },
+  { path: '/uthyrning/byggmaskiner', lastModified: '2026-12-15' },
   { path: '/uthyrning/liftar', lastModified: '2026-10-07' },
   { path: '/verktygshantering', lastModified: '2026-12-15' },
+  { path: '/mallar/inventarielista-verktyg', lastModified: '2026-12-15' },
   { path: '/skraddarsydd-dashboard', lastModified: '2026-12-15' },
   { path: '/integrationer', lastModified: '2026-10-07' },
   { path: '/integrationer/fortnox', lastModified: '2026-10-07' },

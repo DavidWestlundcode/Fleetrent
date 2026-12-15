@@ -41,7 +41,7 @@ const faqs = [
   },
   {
     q: 'Kan vi importera vår nuvarande verktygslista?',
-    a: 'Ja. Kopiera kolumnerna i Excel och klistra in dem, eller läs in en CSV-fil. Vanliga svenska kolumnnamn som nummer, namn, kategori, märke, modell, serienummer och inköpspris känns igen i vilken ordning som helst.',
+    a: 'Ja. Kopiera kolumnerna i Excel och klistra in dem, eller läs in en CSV-fil. Vanliga svenska kolumnnamn som nummer, namn, kategori, märke, modell, serienummer och inköpspris känns igen i vilken ordning som helst. Har ni ingen lista än finns en gratis Excel-mall för inventarielistan.',
   },
   {
     q: 'Kan vi använda våra egna verktygsnummer?',
@@ -104,11 +104,14 @@ export default function VerktygshanteringPage() {
       </ul>
 
       <h2 id="sa-fungerar-det" className="scroll-mt-28">Så fungerar det</h2>
-      <ol className="mb-12">
+      <ol className="mb-6">
         {steps.map(({ title, desc }) => (
           <li key={title}><strong>{title}.</strong> {desc}</li>
         ))}
       </ol>
+      <p className="mb-12">
+        Har ni ingen lista än? Ladda ner vår <Link href="/mallar/inventarielista-verktyg">Excel-mall för inventarielistan</Link>. Den har samma kolumner som importen.
+      </p>
 
       <h2>Spåra verktyg med QR-kod</h2>
       <p className="mb-4">
