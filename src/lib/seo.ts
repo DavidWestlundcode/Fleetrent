@@ -184,6 +184,36 @@ export function websiteJsonLd() {
   };
 }
 
+/** /verktygshantering: FleetOS Verktyg, the tool-tracking product. No offers until the price is public. */
+export function toolTrackingJsonLd({ name }: { name: string }) {
+  const url = absoluteUrl('/verktygshantering');
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'WebPage',
+        '@id': `${url}#webpage`,
+        url,
+        name,
+        inLanguage: 'sv-SE',
+        isPartOf: { '@id': WEBSITE_ID },
+        mainEntity: { '@id': `${url}#software` },
+      },
+      {
+        '@type': 'SoftwareApplication',
+        '@id': `${url}#software`,
+        name: 'FleetOS Verktyg',
+        applicationCategory: 'BusinessApplication',
+        operatingSystem: 'Web',
+        url,
+        inLanguage: 'sv-SE',
+        description: 'System för verktygshantering: se var varje verktyg finns, vem som har det och på vilket projekt, med QR-etiketter, servicebilar och förbrukningsartiklar.',
+        publisher: { '@id': ORG_ID },
+      },
+    ],
+  };
+}
+
 /** /om-oss: the page, and the founders it shows. */
 export function aboutPageJsonLd({ name }: { name: string }) {
   return {

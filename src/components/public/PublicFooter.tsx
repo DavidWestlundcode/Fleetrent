@@ -6,6 +6,8 @@ const FOOTER_COLUMNS = [
   { title: 'Produkt', links: [
     { label: 'Funktioner', href: '/funktioner' },
     { label: 'Priser', href: '/priser' },
+    { label: 'Verktygshantering', href: '/verktygshantering' },
+    { label: 'Skräddarsydda system', href: '/skraddarsydd-dashboard' },
     { label: 'Fortnox-integration', href: '/integrationer/fortnox' },
     { label: 'Serviceprotokoll-integration', href: '/integrationer/serviceprotokoll' },
     { label: 'Kundcase', href: '/kunder' },
@@ -19,6 +21,7 @@ const FOOTER_COLUMNS = [
     { label: 'Om oss', href: '/om-oss' },
     { label: 'Kontakt', href: '/kontakt' },
     { label: 'Senaste händelserna', href: '/handelser' },
+    { label: 'Changelog', href: '/changelog' },
     { label: 'Press', href: '/press' },
     { label: 'Karriär', href: '/karriar' },
   ]},

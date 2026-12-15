@@ -11,9 +11,28 @@ const INTERESTS: { value: Interest; label: string }[] = [
 ];
 
 // /kom-igang?intresse=testperiod (the "Starta gratis testperiod" button on /priser) preselects
-// the trial. Read after hydration so the page itself stays static.
+// the trial; /kom-igang?produkt=verktyg (from /verktygshantering) asks about tools instead of a
+// rental fleet. Read after hydration so the page itself stays static.
 const noopSubscribe = () => () => {};
 const readUrlInterest = () => new URLSearchParams(window.location.search).get('intresse');
+const readUrlProduct = () => new URLSearchParams(window.location.search).get('produkt');
+
+const SIZE_OPTIONS = {
+  uthyrning: {
+    label: 'Antal maskiner i flottan',
+    options: [
+      ['1-10', '1–10 maskiner'], ['11-25', '11–25 maskiner'], ['26-50', '26–50 maskiner'],
+      ['51-100', '51–100 maskiner'], ['100+', '100+ maskiner'],
+    ],
+  },
+  verktyg: {
+    label: 'Antal verktyg och maskiner',
+    options: [
+      ['1-50', '1–50 st'], ['51-100', '51–100 st'], ['101-250', '101–250 st'],
+      ['251-500', '251–500 st'], ['500+', '500+ st'],
+    ],
+  },
+} as const;
 
 export default function KomIgangForm() {
   const [sent, setSent] = useState(false);
@@ -21,8 +40,11 @@ export default function KomIgangForm() {
   const [error, setError] = useState('');
   const [form, setForm] = useState({ name: '', company: '', email: '', phone: '', machines: '', message: '' });
   const urlInterest = useSyncExternalStore(noopSubscribe, readUrlInterest, () => null);
+  const product = useSyncExternalStore(noopSubscribe, readUrlProduct, () => null) === 'verktyg' ? 'verktyg' : 'uthyrning';
   const [picked, setPicked] = useState<Interest | null>(null);
-  const interest: Interest = picked ?? (urlInterest === 'testperiod' ? 'testperiod' : 'demo');
+  // The trial offer is for the rental product; tool tracking starts with a demo.
+  const interest: Interest = product === 'verktyg' ? 'demo' : picked ?? (urlInterest === 'testperiod' ? 'testperiod' : 'demo');
+  const size = SIZE_OPTIONS[product];
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,7 +54,7 @@ export default function KomIgangForm() {
       const res = await fetch('/api/lead', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, interest }),
+        body: JSON.stringify({ ...form, interest, product }),
       });
       if (!res.ok) throw new Error('Kunde inte skicka formuläret.');
       setSent(true);
@@ -75,7 +97,7 @@ export default function KomIgangForm() {
             </div>
 
             <form onSubmit={handleSubmit} className="p-8 space-y-5">
-              <fieldset>
+              {product === 'uthyrning' && <fieldset>
                 <legend className="block text-sm font-medium text-slate-700 mb-1.5">Vad vill ni?</legend>
                 <div className="grid grid-cols-2 gap-2">
                   {INTERESTS.map((o) => (
@@ -96,7 +118,7 @@ export default function KomIgangForm() {
                     </label>
                   ))}
                 </div>
-              </fieldset>
+              </fieldset>}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -145,15 +167,11 @@ export default function KomIgangForm() {
               </div>
 
               <div>
-                <label htmlFor="kom-machines" className="block text-sm font-medium text-slate-700 mb-1.5">Antal maskiner i flottan</label>
+                <label htmlFor="kom-machines" className="block text-sm font-medium text-slate-700 mb-1.5">{size.label}</label>
                 <select id="kom-machines" name="machines" value={form.machines} onChange={(e) => setForm({ ...form, machines: e.target.value })}
                   className="w-full px-3 py-2.5 text-base sm:text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
                   <option value="">Välj intervall</option>
-                  <option value="1-10">1–10 maskiner</option>
-                  <option value="11-25">11–25 maskiner</option>
-                  <option value="26-50">26–50 maskiner</option>
-                  <option value="51-100">51–100 maskiner</option>
-                  <option value="100+">100+ maskiner</option>
+                  {size.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select>
               </div>
 

@@ -28,7 +28,7 @@ export default function PublicMobileNav({ items }: { items: NavItem[] }) {
   }, []);
 
   return (
-    <div ref={ref} className="relative md:hidden">
+    <div ref={ref} className="relative lg:hidden">
       <button
         onClick={() => setOpen((v) => !v)}
         aria-label={open ? 'Stäng meny' : 'Öppna meny'}

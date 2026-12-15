@@ -8,6 +8,7 @@ import PublicMobileNav from '@/components/public/PublicMobileNav';
 const NAV_ITEMS = [
   { label: 'Funktioner', href: '/funktioner' },
   { label: 'Branscher', href: '/#branscher' },
+  { label: 'Verktyg', href: '/verktygshantering' },
   { label: 'Integrationer', href: '/integrationer' },
   { label: 'Priser', href: '/priser' },
   { label: 'Kunder', href: '/kunder' },
@@ -29,7 +30,7 @@ export default function PublicHeader() {
           </Link>
         </div>
 
-        <nav aria-label="Huvudmeny" className="hidden md:flex items-center gap-0.5">
+        <nav aria-label="Huvudmeny" className="hidden lg:flex items-center gap-0.5">
           {NAV_ITEMS.map(({ label, href }) => (
             <Link
               key={label}
