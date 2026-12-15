@@ -30,7 +30,7 @@ export function ConsentBanner() {
   };
 
   const button =
-    'h-11 rounded-xl bg-slate-900 px-4 text-[14px] font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-slate-800 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600';
+    'h-11 whitespace-nowrap rounded-xl bg-slate-900 px-2 text-[14px] font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-slate-800 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600';
 
   return (
     <div

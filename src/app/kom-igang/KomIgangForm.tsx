@@ -81,7 +81,7 @@ export default function KomIgangForm() {
                   {INTERESTS.map((o) => (
                     <label
                       key={o.value}
-                      className={`flex items-center justify-center px-3 py-2.5 text-sm rounded-xl border cursor-pointer transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue-500 ${
+                      className={`flex items-center justify-center text-center leading-snug px-2 py-2.5 text-sm rounded-xl border cursor-pointer transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue-500 ${
                         interest === o.value
                           ? 'border-blue-600 bg-blue-50 text-blue-700 font-semibold'
                           : 'border-slate-200 text-slate-600 hover:border-slate-300'
