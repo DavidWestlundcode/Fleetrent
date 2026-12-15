@@ -65,7 +65,7 @@ export default function ByggmaskinerPage() {
         <li><strong>Lägg till transport, deposition och försäkring</strong> som artiklar på ordern.</li>
         <li><strong>Skicka hyresavtalet</strong> från ordern för digital signering innan maskinen lämnar depån.</li>
         <li><strong>Registrera utlämningen</strong> genom att skanna maskinens QR-kod och ange drifttimmarna.</li>
-        <li><strong>Ta emot returen</strong> med skick, foton, kommentar, drifttimmar och kontroll av tillbehör.</li>
+        <li><strong>Ta emot returen</strong> genom att skanna samma QR-kod och registrera skick, foton, kommentar, drifttimmar och kontroll av tillbehör.</li>
         <li><strong>Skicka underlaget</strong> till <Link href="/integrationer/fortnox">Fortnox</Link> med hyresdagar och tillägg som egna rader.</li>
       </ol>
 

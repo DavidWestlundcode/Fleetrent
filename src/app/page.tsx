@@ -515,6 +515,10 @@ export default function LandingPage() {
                 <span className="flex-1">
                   <span className="block text-[13px] text-slate-500">Kundcase</span>
                   <span className="block text-[16px] font-semibold text-slate-950 text-pretty">Så använder WTS Machinery Solutions FleetOS med Fortnox och Serviceprotokoll</span>
+                  {/* Same workflow as the case page (lib/customer-cases.ts); keep the two in step. */}
+                  <span className="block mt-2 text-[14.5px] text-slate-500 leading-relaxed text-pretty max-w-[68ch]">
+                    WTS har långtidskontrakt med kunder som ofta har flera anläggningar. Vid varje månadsskifte skapar FleetOS en delfaktura för varje aktivt avtal. WTS granskar delfakturorna i FleetOS och skickar dem sedan vidare till Fortnox.
+                  </span>
                 </span>
                 <ArrowRight className="w-5 h-5 text-slate-400 transition-transform duration-200 ease-out-strong group-hover:translate-x-1 group-hover:text-slate-900" strokeWidth={1.75} />
               </Link>
