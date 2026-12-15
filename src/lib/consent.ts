@@ -40,7 +40,10 @@ export const CONSENT_PREFLIGHT_SCRIPT = [
 
 export function isMarketingPath(pathname: string | null): boolean {
   if (!pathname) return false;
-  if (pathname === '/') return true;
+  // Vercel regenerates the cached home page (ISR) as "/index", so usePathname() says "/index" on
+  // the server while the browser says "/". Treat both as home, or the banner is missing from the
+  // server HTML and hydration fails (React #418).
+  if (pathname === '/' || pathname === '/index') return true;
   return MARKETING_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + '/'));
 }
 
