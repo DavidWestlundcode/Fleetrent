@@ -1,12 +1,10 @@
 ﻿import type { Metadata, Viewport } from 'next';
-import Script from 'next/script';
 import { Plus_Jakarta_Sans } from 'next/font/google';
 import { ChunkErrorReload } from '@/components/ChunkErrorReload';
-import { MetaPixel } from '@/components/MetaPixel';
+import { MarketingTags } from '@/components/MarketingTags';
+import { ConsentBanner } from '@/components/ConsentBanner';
 import { SITE_URL } from '@/lib/seo';
 import './globals.css';
-
-const GOOGLE_ADS_ID = 'AW-18424604044';
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
@@ -57,17 +55,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="sv" className={`h-full ${jakarta.variable}`}>
       <body className="h-full bg-slate-50">
         <ChunkErrorReload />
-        <Script src={`https://www.googletagmanager.com/gtag/js?id=${GOOGLE_ADS_ID}`} strategy="afterInteractive" />
-        <Script id="google-ads-gtag" strategy="afterInteractive">
-          {`
-            window.dataLayer = window.dataLayer || [];
-            function gtag(){dataLayer.push(arguments);}
-            gtag('js', new Date());
-            gtag('config', '${GOOGLE_ADS_ID}');
-          `}
-        </Script>
-        <MetaPixel />
+        {/* Google Ads + Meta Pixel: only after cookie consent, and only on marketing pages. */}
+        <MarketingTags />
         {children}
+        <ConsentBanner />
       </body>
     </html>
   );

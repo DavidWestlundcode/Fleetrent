@@ -13,7 +13,7 @@ export const metadata: Metadata = pageMetadata({
 export default function IntegritetspolicyPage() {
   return (
     <PublicLayout title="Integritetspolicy" narrow>
-      <p className="text-sm text-slate-400 mb-8">Senast uppdaterad: maj 2026</p>
+      <p className="text-sm text-slate-400 mb-8">Senast uppdaterad: december 2026</p>
 
       <h2 className="text-lg font-semibold text-slate-900 mt-8 mb-3">1. Personuppgiftsansvarig</h2>
       <p className="mb-4">DSE ENTERPRISE AB är personuppgiftsansvarig för behandlingen av dina personuppgifter i samband med användning av FleetOS.</p>
@@ -30,7 +30,12 @@ export default function IntegritetspolicyPage() {
       <h2 className="text-lg font-semibold text-slate-900 mt-8 mb-3">5. Dina rättigheter</h2>
       <p className="mb-4">Du har rätt att begära tillgång till, rättelse av och radering av dina personuppgifter. Du har även rätt att invända mot behandlingen och att begära dataportabilitet. Kontakta oss på <a href="mailto:david@fleetos.se,elias@fleetos.se" className="text-blue-600 hover:underline">david@fleetos.se & elias@fleetos.se</a> för att utöva dina rättigheter.</p>
 
-      <h2 className="text-lg font-semibold text-slate-900 mt-8 mb-3">6. Kontakt</h2>
+      <h2 id="cookies" className="text-lg font-semibold text-slate-900 mt-8 mb-3 scroll-mt-28">6. Cookies</h2>
+      <p className="mb-4"><strong className="font-semibold text-slate-900">Nödvändiga.</strong> Ditt cookieval sparas i webbläsaren så att vi inte frågar igen, i högst ett år. När du loggar in i FleetOS används cookies för inloggningen. De behövs för att tjänsten ska fungera och kräver inget samtycke.</p>
+      <p className="mb-4"><strong className="font-semibold text-slate-900">Marknadsföring, bara med ditt samtycke.</strong> Om du godkänner använder vi på våra publika sidor Google Ads (Google Ireland Ltd) och Meta Pixel (Meta Platforms Ireland Ltd) för att mäta och anpassa våra annonser. De sätter cookies som <code className="text-[13px]">_gcl_au</code> och <code className="text-[13px]">_fbp</code>, som sparas i upp till 90 dagar. Uppgifterna kan föras över till USA, där Google och Meta omfattas av EU:s och USA:s ramverk för dataskydd (Data Privacy Framework). Inga marknadsföringscookies används inne i FleetOS-appen.</p>
+      <p className="mb-4">Du kan ändra eller återkalla ditt samtycke när som helst via <strong className="font-semibold text-slate-900">Cookie-inställningar</strong> längst ned på sidan.</p>
+
+      <h2 className="text-lg font-semibold text-slate-900 mt-8 mb-3">7. Kontakt</h2>
       <p className="mb-4">Frågor om vår behandling av personuppgifter skickas till <a href="mailto:david@fleetos.se,elias@fleetos.se" className="text-blue-600 hover:underline">david@fleetos.se & elias@fleetos.se</a>. Du har även rätt att lämna klagomål till Integritetsskyddsmyndigheten (IMY).</p>
     </PublicLayout>
   );

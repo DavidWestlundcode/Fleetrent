@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Logo } from '@/components/ui/Logo';
+import { CookieSettingsButton } from '@/components/ConsentBanner';
 
 const FOOTER_COLUMNS = [
   { title: 'Produkt', links: [
@@ -69,14 +70,17 @@ export default function PublicFooter() {
             {' och '}
             <a href="mailto:elias@fleetos.se" className="hover:text-slate-900 transition-colors">elias@fleetos.se</a>
           </p>
-          <a
-            href="https://www.instagram.com/fleetos.se/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hover:text-slate-900 transition-colors"
-          >
-            Instagram
-          </a>
+          <div className="flex items-center gap-5">
+            <CookieSettingsButton className="hover:text-slate-900 transition-colors" />
+            <a
+              href="https://www.instagram.com/fleetos.se/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-slate-900 transition-colors"
+            >
+              Instagram
+            </a>
+          </div>
         </div>
       </div>
     </footer>

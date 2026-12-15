@@ -18,7 +18,8 @@ export async function POST(request: NextRequest) {
     const body = await request.json().catch(() => null);
     if (!body) return NextResponse.json({ error: 'Ogiltig förfrågan' }, { status: 400 });
 
-    const { name, company, email, phone, machines, message } = body;
+    const { name, company, email, phone, machines, message, interest } = body;
+    const wantsTrial = interest === 'testperiod';
 
     if (!name || !company || !email || !phone) {
       return NextResponse.json({ error: 'Obligatoriska fält saknas' }, { status: 400 });
@@ -39,7 +40,11 @@ export async function POST(request: NextRequest) {
       email:    String(email).slice(0, 200).toLowerCase(),
       phone:    String(phone).slice(0, 30),
       machines: machines ? String(machines).slice(0, 500) : '',
-      message:  message ? String(message).slice(0, 2000) : '',
+      // The leads table has no column for it, so a trial request is noted first in the message.
+      message:  [
+        wantsTrial ? 'Önskar: testperiod' : null,
+        message ? String(message).slice(0, 2000) : null,
+      ].filter(Boolean).join('\n\n'),
     };
 
     const admin = createAdminClient();
@@ -57,7 +62,7 @@ export async function POST(request: NextRequest) {
         from: 'FleetOS Leads <leads@fleetos.se>',
         to: LEAD_RECIPIENTS,
         replyTo: sanitized.email,
-        subject: `Ny lead: ${sanitized.company} (${sanitized.name})`,
+        subject: `Ny lead${wantsTrial ? ' (testperiod)' : ''}: ${sanitized.company} (${sanitized.name})`,
         text: [
           `Namn: ${sanitized.name}`,
           `Företag: ${sanitized.company}`,

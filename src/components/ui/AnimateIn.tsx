@@ -1,5 +1,7 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+
+const noopSubscribe = () => () => {};
 
 export function AnimateIn({
   children,
@@ -78,28 +80,36 @@ export function CountUp({
   const ref = useRef<HTMLSpanElement>(null);
   const [count, setCount] = useState(0);
   const [on, setOn] = useState(false);
+  // false on the server and during hydration, true afterwards. The server HTML must carry
+  // the real value: crawlers and AI bots that don't run JS otherwise read "0 kr per månad".
+  const hydrated = useSyncExternalStore(noopSubscribe, () => true, () => false);
   const reducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const animate = hydrated && !reducedMotion;
 
   useEffect(() => {
     const el = ref.current;
-    if (!el || on) return;
+    if (!el || on || !animate) return;
     const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setOn(true); io.disconnect(); } }, { threshold: 0.5 });
     io.observe(el);
     return () => io.disconnect();
-  }, [on]);
+  }, [on, animate]);
 
   useEffect(() => {
     if (!on) return;
-    if (reducedMotion) { setCount(end); return; }
     const t0 = Date.now();
     const dur = 1800;
+    let frame = 0;
     const tick = () => {
       const p = Math.min((Date.now() - t0) / dur, 1);
       setCount(Math.round((1 - Math.pow(1 - p, 4)) * end));
-      if (p < 1) requestAnimationFrame(tick);
+      if (p < 1) frame = requestAnimationFrame(tick);
     };
-    requestAnimationFrame(tick);
-  }, [on, end, reducedMotion]);
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [on, end]);
 
-  return <span ref={ref}>{prefix}{format ? count.toLocaleString('sv-SE') : count}{suffix}</span>;
+  // Server / no animation: the final value. After hydration the number drops to 0 while it is
+  // still off-screen (its AnimateIn parent is at opacity 0) and counts up once scrolled into view.
+  const shown = animate ? count : end;
+  return <span ref={ref}>{prefix}{format ? shown.toLocaleString('sv-SE') : shown}{suffix}</span>;
 }

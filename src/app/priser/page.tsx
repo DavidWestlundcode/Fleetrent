@@ -13,6 +13,10 @@ export const metadata: Metadata = pageMetadata({
 
 const FAQS = [
   {
+    q: 'Kan vi testa FleetOS innan vi bestämmer oss?',
+    a: 'Ja. Hör av er så sätter vi upp en kostnadsfri testperiod för ert företag. Vill ni först bara se hur systemet fungerar kan ni klicka runt i demon med exempeldata direkt, utan konto.',
+  },
+  {
     q: 'Kan jag byta plan?',
     a: 'Ja, kontakta oss så hjälper vi dig uppgradera eller nedgradera när som helst.',
   },
@@ -248,9 +252,11 @@ export default function PriserPage() {
 
           {/* CTA */}
           <div className="mt-20 text-center">
-            <p className="text-slate-500 text-[14px] mb-6">Osäker på vilken plan som passar? Kontakta oss så hjälper vi dig.</p>
+            <p className="text-slate-500 text-[14px] mb-6 max-w-md mx-auto leading-relaxed">
+              Vill ni testa först? Hör av er så sätter vi upp en kostnadsfri testperiod för ert företag. Osäker på vilken plan som passar? Då hjälper vi er också.
+            </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-              <Link href="/kom-igang" className="flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition-colors text-[14px]">
+              <Link href="/kom-igang?intresse=testperiod" className="flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition-colors text-[14px]">
                 Starta gratis testperiod <ArrowRight className="w-4 h-4" />
               </Link>
               <a href="mailto:david@fleetos.se,elias@fleetos.se" className="flex items-center gap-2 px-6 py-3 border border-slate-200 hover:border-slate-300 text-slate-700 font-medium rounded-xl transition-colors text-[14px]">

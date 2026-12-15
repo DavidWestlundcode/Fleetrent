@@ -1,14 +1,28 @@
 'use client';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { User, Building2, Mail, Phone, MessageSquare, CheckCircle2, ArrowLeft } from 'lucide-react';
 import { Logo } from '@/components/ui/Logo';
+
+type Interest = 'demo' | 'testperiod';
+const INTERESTS: { value: Interest; label: string }[] = [
+  { value: 'demo', label: 'Boka demo' },
+  { value: 'testperiod', label: 'Starta testperiod' },
+];
+
+// /kom-igang?intresse=testperiod (the "Starta gratis testperiod" button on /priser) preselects
+// the trial. Read after hydration so the page itself stays static.
+const noopSubscribe = () => () => {};
+const readUrlInterest = () => new URLSearchParams(window.location.search).get('intresse');
 
 export default function KomIgangForm() {
   const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [form, setForm] = useState({ name: '', company: '', email: '', phone: '', machines: '', message: '' });
+  const urlInterest = useSyncExternalStore(noopSubscribe, readUrlInterest, () => null);
+  const [picked, setPicked] = useState<Interest | null>(null);
+  const interest: Interest = picked ?? (urlInterest === 'testperiod' ? 'testperiod' : 'demo');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -18,7 +32,7 @@ export default function KomIgangForm() {
       const res = await fetch('/api/lead', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, interest }),
       });
       if (!res.ok) throw new Error('Kunde inte skicka formuläret.');
       setSent(true);
@@ -61,6 +75,29 @@ export default function KomIgangForm() {
             </div>
 
             <form onSubmit={handleSubmit} className="p-8 space-y-5">
+              <fieldset>
+                <legend className="block text-sm font-medium text-slate-700 mb-1.5">Vad vill ni?</legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {INTERESTS.map((o) => (
+                    <label
+                      key={o.value}
+                      className={`flex items-center justify-center px-3 py-2.5 text-sm rounded-xl border cursor-pointer transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-blue-500 ${
+                        interest === o.value
+                          ? 'border-blue-600 bg-blue-50 text-blue-700 font-semibold'
+                          : 'border-slate-200 text-slate-600 hover:border-slate-300'
+                      }`}
+                    >
+                      <input
+                        type="radio" name="interest" value={o.value} className="sr-only"
+                        checked={interest === o.value}
+                        onChange={() => setPicked(o.value)}
+                      />
+                      {o.label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">Ditt namn *</label>
