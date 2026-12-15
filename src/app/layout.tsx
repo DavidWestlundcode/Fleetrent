@@ -3,6 +3,7 @@ import { Plus_Jakarta_Sans } from 'next/font/google';
 import { ChunkErrorReload } from '@/components/ChunkErrorReload';
 import { MarketingTags } from '@/components/MarketingTags';
 import { ConsentBanner } from '@/components/ConsentBanner';
+import { LeadSourceTracker } from '@/components/LeadSourceTracker';
 import { SITE_URL } from '@/lib/seo';
 import './globals.css';
 
@@ -56,6 +57,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ChunkErrorReload />
         {/* Google Ads + Meta Pixel: only after cookie consent, and only on marketing pages. */}
         <MarketingTags />
+        {/* Where a lead came from: in memory only, no cookie, sent with the demo form. */}
+        <LeadSourceTracker />
         {children}
         <ConsentBanner />
       </body>

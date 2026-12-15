@@ -3,16 +3,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import Script from 'next/script';
 import { usePathname } from 'next/navigation';
 import { isMarketingPath, parseConsent, readConsentRaw, subscribeConsent } from '@/lib/consent';
-
-const GOOGLE_ADS_ID = 'AW-18424604044';
-const META_PIXEL_ID = '1762274715029175';
-
-declare global {
-  interface Window {
-    fbq?: (...args: unknown[]) => void;
-    gtag?: (...args: unknown[]) => void;
-  }
-}
+import { GOOGLE_ADS_ID, META_PIXEL_ID } from '@/lib/marketing';
 
 /**
  * Google Ads (gtag) and the Meta Pixel. They load only when the visitor has accepted marketing

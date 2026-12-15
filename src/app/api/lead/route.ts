@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
 import { Resend } from 'resend';
+import { formatLeadSource } from '@/lib/attribution';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^[+\d\s\-()]{6,20}$/;
@@ -18,7 +19,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json().catch(() => null);
     if (!body) return NextResponse.json({ error: 'Ogiltig förfrågan' }, { status: 400 });
 
-    const { name, company, email, phone, machines, message, interest, product } = body;
+    const { name, company, email, phone, machines, message, interest, product, source } = body;
     const wantsTrial = interest === 'testperiod';
     const wantsTools = product === 'verktyg';
 
@@ -41,11 +42,13 @@ export async function POST(request: NextRequest) {
       email:    String(email).slice(0, 200).toLowerCase(),
       phone:    String(phone).slice(0, 30),
       machines: machines ? String(machines).slice(0, 500) : '',
-      // The leads table has no columns for them, so product and trial are noted first in the message.
+      // The leads table has no columns for them, so product and trial are noted first in the
+      // message, and where the lead came from last ("Källa: …", see lib/attribution).
       message:  [
         wantsTools ? 'Produkt: FleetOS Verktyg (verktygshantering)' : null,
         wantsTrial ? 'Önskar: testperiod' : null,
         message ? String(message).slice(0, 2000) : null,
+        formatLeadSource(source) || null,
       ].filter(Boolean).join('\n\n'),
     };
 

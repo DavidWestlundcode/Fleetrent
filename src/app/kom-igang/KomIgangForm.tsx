@@ -3,6 +3,8 @@ import { useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { User, Building2, Mail, Phone, MessageSquare, CheckCircle2, ArrowLeft } from 'lucide-react';
 import { Logo } from '@/components/ui/Logo';
+import { getLeadSource } from '@/lib/attribution';
+import { trackLeadConversion } from '@/lib/marketing';
 
 type Interest = 'demo' | 'testperiod';
 const INTERESTS: { value: Interest; label: string }[] = [
@@ -54,9 +56,10 @@ export default function KomIgangForm() {
       const res = await fetch('/api/lead', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, interest, product }),
+        body: JSON.stringify({ ...form, interest, product, source: getLeadSource() }),
       });
       if (!res.ok) throw new Error('Kunde inte skicka formuläret.');
+      trackLeadConversion(product);
       setSent(true);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Något gick fel. Försök igen.');

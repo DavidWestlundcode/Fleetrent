@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { Lock, Mail, Eye, EyeOff, ArrowLeft, X, User, Building2, Phone, MessageSquare, CheckCircle2 } from 'lucide-react';
 import { Logo } from '@/components/ui/Logo';
 import { createClient } from '@/lib/supabase/client';
+import { getLeadSource } from '@/lib/attribution';
 
 function LoginPageInner() {
   const searchParams = useSearchParams();
@@ -62,7 +63,7 @@ function LoginPageInner() {
       const res = await fetch('/api/lead', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(lead),
+        body: JSON.stringify({ ...lead, source: getLeadSource() }),
       });
       if (!res.ok) throw new Error('Kunde inte skicka formuläret.');
       setLeadSent(true);
