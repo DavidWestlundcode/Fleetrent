@@ -184,7 +184,11 @@ function CarDetail({ car, onBack, onEdit }: { car: Location; onBack: () => void;
         <Card className="p-5">
           <h3 className="text-[14px] font-semibold text-slate-900 mb-1">Lägg in verktyg i bilen</h3>
           <p className="text-[12.5px] text-slate-500 mb-3">Skanna eller sök. Verktyget hör hemma i {car.name} från och med nu och går tillbaka hit vid retur.</p>
-          <ScanBox onAdd={put} prefer={(t) => t.status === 'inne' && t.locationId !== car.id} />
+          <ScanBox
+            onAdd={put}
+            prefer={(t) => t.status === 'inne' && t.locationId !== car.id}
+            marked={(t) => t.status === 'inne' && t.locationId === car.id && 'I bilen'}
+          />
         </Card>
       )}
 

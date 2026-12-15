@@ -205,7 +205,11 @@ export default function ForradPage() {
             )}
 
             <Step n={mode === 'ut' ? 3 : 1} title={mode === 'ut' ? 'Skanna verktygen' : 'Skanna det som lämnas tillbaka'}>
-              <ScanBox onAdd={add} prefer={(t) => (mode === 'ut' ? t.status === 'inne' : t.status !== 'inne')} />
+              <ScanBox
+                onAdd={add}
+                prefer={(t) => (mode === 'ut' ? t.status === 'inne' : t.status !== 'inne')}
+                marked={(t) => basket.includes(t.id) && 'Tillagd'}
+              />
               {basketTools.length > 0 && (
                 <ul className="mt-3 rounded-xl border border-slate-200 bg-white divide-y divide-slate-100">
                   {basketTools.map((tool) => {

@@ -34,23 +34,36 @@ export function findTool(tools: Tool[], input: string): Tool | undefined {
   return tools.find((t) => normalizeNumber(t.number) === n);
 }
 
-export function searchTools(tools: Tool[], q: string, limit = 8): Tool[] {
+/**
+ * Every tool that matches a search, best first. The internal number counts most (exact, then the
+ * start of it, then anywhere in it). Otherwise every word must appear somewhere in the number,
+ * name, category, brand, model or serial, so "hilti borr" finds "Borrhammare Hilti TE 30".
+ */
+export function rankTools(tools: Tool[], q: string): { tool: Tool; score: number }[] {
   const term = q.trim().toLowerCase();
-  if (term.length < 1) return [];
+  if (!term) return [];
   const n = normalizeNumber(term);
-  const scored = tools
-    .map((t) => {
-      const num = normalizeNumber(t.number);
+  const words = term.split(/\s+/);
+  return tools
+    .map((tool) => {
+      const num = normalizeNumber(tool.number);
       let score = 0;
-      if (num === n) score = 100;
-      else if (num.startsWith(n)) score = 60;
-      else if (num.includes(n)) score = 40;
-      else if ([t.name, t.category, t.brand, t.model, t.serial].some((v) => v.toLowerCase().includes(term))) score = 20;
-      return { t, score };
+      if (n && num === n) score = 100;
+      else if (n && num.startsWith(n)) score = 60;
+      else if (n && num.includes(n)) score = 40;
+      else {
+        const name = tool.name.toLowerCase();
+        const text = [tool.number, tool.name, tool.category, tool.brand, tool.model, tool.serial].join(' ').toLowerCase();
+        if (words.every((w) => text.includes(w))) score = name.startsWith(term) ? 30 : name.includes(term) ? 25 : 20;
+      }
+      return { tool, score };
     })
     .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score || a.t.number.localeCompare(b.t.number, 'sv', { numeric: true }));
-  return scored.slice(0, limit).map((x) => x.t);
+    .sort((a, b) => b.score - a.score || compareNumbers(a.tool, b.tool));
+}
+
+export function searchTools(tools: Tool[], q: string, limit = 8): Tool[] {
+  return rankTools(tools, q).slice(0, limit).map((x) => x.tool);
 }
 
 export function compareNumbers(a: Tool, b: Tool) {
