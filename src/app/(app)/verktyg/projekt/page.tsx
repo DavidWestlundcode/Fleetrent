@@ -2,11 +2,12 @@
 
 import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ChevronLeft, CircleCheck, Plus, TriangleAlert, Pencil } from 'lucide-react';
+import { ChevronLeft, CircleCheck, Loader2, Plus, RotateCcw, Trash2, TriangleAlert, Pencil } from 'lucide-react';
 import Header from '@/components/layout/Header';
 import { useCanManage, useVerktyg } from '@/lib/verktyg/store';
 import { formatKr, formatQty, telHref } from '@/lib/verktyg/format';
-import type { Project } from '@/lib/verktyg/types';
+import type { Project, Tool } from '@/lib/verktyg/types';
+import type { ProjectUsage } from '@/lib/verktyg/store';
 import {
   Avatar, Card, ErrorText, Field, GhostButton, Modal, PrimaryButton, ProjectTag, inputCls, useLookups,
 } from '@/components/verktyg/ui';
@@ -129,6 +130,7 @@ function Projekt() {
 
 function ProjectDetail({ project, onBack, onTool }: { project: Project; onBack: () => void; onTool: (id: string) => void }) {
   const { tools, movements, consumables } = useVerktyg();
+  const manage = useCanManage();
   const lk = useLookups();
   const rows = tools.filter((t) => (t.status === 'ute' || t.status === 'saknas') && t.projectId === project.id);
   const people = Array.from(new Set(rows.map((r) => r.holderId).filter(Boolean))) as string[];
@@ -153,6 +155,7 @@ function ProjectDetail({ project, onBack, onTool }: { project: Project; onBack: 
             <div><p className="text-[22px] font-bold text-slate-900 tabular-nums">{people.length}</p><p className="text-[11px] text-slate-400 uppercase tracking-wider font-semibold">Personer</p></div>
           </div>
         </div>
+        {manage && <ProjectActions project={project} toolsOut={rows} onDeleted={onBack} />}
       </Card>
       {people.length === 0 && <Card className="p-10 text-center text-[13px] text-slate-400">Inga verktyg ute på projektet just nu.</Card>}
       {people.map((pid) => {
@@ -188,6 +191,121 @@ function ProjectDetail({ project, onBack, onTool }: { project: Project; onBack: 
         </Card>
       )}
     </div>
+  );
+}
+
+/** End, reopen or delete a project. A project with history can only be ended, so nothing is lost. */
+function ProjectActions({ project, toolsOut, onDeleted }: { project: Project; toolsOut: Tool[]; onDeleted: () => void }) {
+  const { saveProject, projectUsage, deleteProject, projects } = useVerktyg();
+  const [dialog, setDialog] = useState<'avsluta' | 'ta-bort' | null>(null);
+  const [usage, setUsage] = useState<ProjectUsage | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const label = `${project.code}${project.name ? ` ${project.name}` : ''}`;
+  const used = !!usage && (usage.events > 0 || usage.movements > 0 || usage.tools > 0);
+  const sameCodeActive = projects.some((p) => p.id !== project.id && p.active && p.code.toLowerCase() === project.code.toLowerCase());
+
+  const close = () => { if (!busy) { setDialog(null); setError(''); } };
+
+  const setActive = async (active: boolean) => {
+    setBusy(true); setError('');
+    const res = await saveProject({ id: project.id, active });
+    setBusy(false);
+    if (!res.ok) { setError(res.error); return; }
+    setDialog(null);
+  };
+
+  const openDelete = async () => {
+    setError(''); setUsage(null); setDialog('ta-bort');
+    const res = await projectUsage(project.id);
+    if (!res.ok) { setError(res.error); return; }
+    setUsage(res.data);
+  };
+
+  const remove = async () => {
+    setBusy(true); setError('');
+    const res = await deleteProject(project.id);
+    setBusy(false);
+    if (!res.ok) { setError(res.error); return; }
+    setDialog(null);
+    onDeleted();
+  };
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-slate-100">
+        {project.active ? (
+          <GhostButton onClick={() => { setError(''); setDialog('avsluta'); }}><CircleCheck className="w-4 h-4" /> Avsluta projekt</GhostButton>
+        ) : (
+          <GhostButton onClick={() => setActive(true)} disabled={busy}><RotateCcw className="w-4 h-4" /> Återöppna projekt</GhostButton>
+        )}
+        <button onClick={openDelete} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-[13px] font-medium text-red-600 hover:bg-red-50 cursor-pointer">
+          <Trash2 className="w-4 h-4" /> Ta bort
+        </button>
+        {!project.active && sameCodeActive && (
+          <span className="text-[12px] text-amber-700">Det finns ett annat aktivt projekt med koden {project.code}.</span>
+        )}
+        {!dialog && error && <ErrorText>{error}</ErrorText>}
+      </div>
+
+      {dialog === 'avsluta' && (
+        <Modal title={`Avsluta ${label}?`} onClose={close}>
+          <div className="space-y-4 text-[13.5px] text-slate-600">
+            <p>Projektet går inte längre att välja när någon tar ut verktyg eller förbrukning. Historiken finns kvar, och du kan återöppna projektet när som helst.</p>
+            {toolsOut.length > 0 && (
+              <div className="flex gap-2.5 rounded-xl bg-amber-50 border border-amber-200/70 p-3 text-[13px] text-amber-900">
+                <TriangleAlert className="w-4 h-4 mt-0.5 shrink-0 text-amber-600" aria-hidden />
+                <p>
+                  {toolsOut.length} verktyg är fortfarande ute på projektet ({toolsOut.slice(0, 8).map((t) => t.number).join(', ')}{toolsOut.length > 8 ? ' …' : ''}).
+                  De står kvar på projektet tills de lämnas tillbaka, och syns under Avslutade projekt så att inget glöms.
+                </p>
+              </div>
+            )}
+            <ErrorText>{error}</ErrorText>
+            <div className="flex gap-2">
+              <PrimaryButton onClick={() => setActive(false)} disabled={busy}>{busy ? 'Avslutar…' : 'Avsluta projektet'}</PrimaryButton>
+              <GhostButton onClick={close} disabled={busy}>Avbryt</GhostButton>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {dialog === 'ta-bort' && (
+        <Modal title={`Ta bort ${label}?`} onClose={close}>
+          <div className="space-y-4 text-[13.5px] text-slate-600">
+            {!usage && !error && (
+              <p className="flex items-center gap-2 text-slate-500"><Loader2 className="w-4 h-4 animate-spin" /> Kontrollerar om projektet har använts…</p>
+            )}
+            {usage && !used && <p>Projektet har aldrig använts och tas bort helt. Det går inte att ångra.</p>}
+            {usage && used && (
+              <>
+                <p>
+                  Projektet kan inte tas bort, eftersom det har historik:{' '}
+                  {[
+                    usage.events ? `${usage.events} ${usage.events === 1 ? 'händelse' : 'händelser'}` : '',
+                    usage.movements ? `${usage.movements} uttag av förbrukning` : '',
+                    usage.tools ? `${usage.tools} verktyg kopplade till projektet` : '',
+                  ].filter(Boolean).join(', ')}.
+                </p>
+                <p>{project.active ? 'Avsluta det i stället. Då går det inte att välja längre, men historiken finns kvar.' : 'Projektet är redan avslutat och kan inte väljas längre. Historiken finns kvar.'}</p>
+              </>
+            )}
+            <ErrorText>{error}</ErrorText>
+            <div className="flex gap-2">
+              {usage && !used && (
+                <button onClick={remove} disabled={busy} className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-red-600 text-white text-[13px] font-semibold hover:bg-red-700 disabled:opacity-60 cursor-pointer">
+                  {busy && <Loader2 className="w-4 h-4 animate-spin" />} Ta bort projektet
+                </button>
+              )}
+              {usage && used && project.active && (
+                <PrimaryButton onClick={() => { setError(''); setDialog('avsluta'); }}>Avsluta i stället</PrimaryButton>
+              )}
+              <GhostButton onClick={close} disabled={busy}>{usage && used ? 'Stäng' : 'Avbryt'}</GhostButton>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </>
   );
 }
 
