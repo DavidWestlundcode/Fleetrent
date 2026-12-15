@@ -8,7 +8,7 @@ export const revalidate = 86400;
 
 export const metadata: Metadata = pageMetadata({
   path: '/integrationer',
-  title: 'Integrationer – Fortnox, Serviceprotokoll och e-signering',
+  title: 'Integrationer: Fortnox, Serviceprotokoll, e-signering',
   description: 'Se vilka integrationer FleetOS har i dag: Fortnox, Serviceprotokoll och e-signering av hyresavtal. Visma är planerad och andra kopplingar kan specialanpassas.',
 });
 

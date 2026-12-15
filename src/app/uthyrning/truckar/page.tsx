@@ -49,7 +49,7 @@ export default function TruckarPage() {
   return (
     <PublicLayout
       title="Uthyrningssystem för truckar och gaffeltruckar"
-      breadcrumbs={[{ name: 'Truckar', path: '/uthyrning/truckar' }]}
+      breadcrumbs={[{ name: 'Uthyrning', path: '/uthyrning' }, { name: 'Truckar', path: '/uthyrning/truckar' }]}
     >
       <JsonLd data={faqJsonLd(faqs)} />
 

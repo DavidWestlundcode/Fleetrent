@@ -40,7 +40,7 @@ export default function ByggmaskinerPage() {
   return (
     <PublicLayout
       title="Uthyrningssystem för byggmaskiner och grävmaskiner"
-      breadcrumbs={[{ name: 'Byggmaskiner', path: '/uthyrning/byggmaskiner' }]}
+      breadcrumbs={[{ name: 'Uthyrning', path: '/uthyrning' }, { name: 'Byggmaskiner', path: '/uthyrning/byggmaskiner' }]}
     >
       <JsonLd data={faqJsonLd(faqs)} />
 

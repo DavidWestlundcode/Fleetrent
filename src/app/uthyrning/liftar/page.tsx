@@ -40,7 +40,7 @@ export default function LiftarPage() {
   return (
     <PublicLayout
       title="Uthyrningssystem för liftar och skylift"
-      breadcrumbs={[{ name: 'Liftar', path: '/uthyrning/liftar' }]}
+      breadcrumbs={[{ name: 'Uthyrning', path: '/uthyrning' }, { name: 'Liftar', path: '/uthyrning/liftar' }]}
     >
       <JsonLd data={faqJsonLd(faqs)} />
 

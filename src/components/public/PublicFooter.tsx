@@ -17,6 +17,7 @@ const FOOTER_COLUMNS = [
     { label: 'Truckar', href: '/uthyrning/truckar' },
     { label: 'Byggmaskiner', href: '/uthyrning/byggmaskiner' },
     { label: 'Liftar och skylift', href: '/uthyrning/liftar' },
+    { label: 'Alla maskintyper', href: '/uthyrning' },
   ]},
   { title: 'Företag', links: [
     { label: 'Om oss', href: '/om-oss' },
