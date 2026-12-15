@@ -7,11 +7,14 @@ import {
 } from 'lucide-react';
 import { Logo } from '@/components/ui/Logo';
 import { EVENT_TONES, type EventIcon, type EventTone } from '@/components/public/Marketing';
+import FlowQrScene from '@/components/public/FlowQrScene';
 
 /*
  * The whole FleetOS flow as one autoplaying walkthrough: a numbered list of steps (real text,
- * in the server HTML) beside a stage of real /demo screenshots. The stage is decorative
- * (aria-hidden); everything it shows is said in the step text.
+ * in the server HTML) beside a stage of real /demo screenshots. Two steps are drawn in code:
+ * the QR return (FlowQrScene, a phone scanning a machine's label, drawn on request) and the
+ * Fortnox hand-off. The stage is decorative (aria-hidden); everything it shows is said in the
+ * step text.
  *
  * Facts, checked against the code (keep them in step if the app changes):
  * - Return via QR sets the order to "klar_for_fakturering"; NotificationPanel then shows
@@ -23,7 +26,7 @@ import { EVENT_TONES, type EventIcon, type EventTone } from '@/components/public
  *   18 600 kr (src/app/demo/page.tsx), so the screenshots and the cards agree.
  */
 
-type LayerId = 'maskiner' | 'order' | 'retur' | 'notiser' | 'fortnox';
+type LayerId = 'maskiner' | 'order' | 'qr' | 'notiser' | 'fortnox';
 /** Zoom: scale and the transform origin, in % of the layer box. */
 type Cam = { s: number; x: number; y: number };
 /** A highlight ring, in % of the layer box. */
@@ -41,6 +44,8 @@ type Step = {
   toasts: Toast[];
   /** Where the toasts sit on the stage. */
   at: string;
+  /** When the first toast rises, in ms from the start of the step (default 650). */
+  toastAt?: number;
   ms: number;
 };
 
@@ -71,11 +76,13 @@ const STEPS: Step[] = [
   {
     title: 'Returnera med QR-kod',
     desc: 'Skanna maskinens QR-kod i mobilen och registrera drifttimmar, skick, foton och tillbehör. En skadad maskin går direkt till service.',
-    layer: 'retur',
-    cam: { s: 1.08, x: 28, y: 62 },
+    layer: 'qr',
+    cam: { s: 1, x: 50, y: 50 },
     toasts: [{ icon: QrCode, tone: 'jade', title: 'Retur registrerad via QR', meta: 'FR-202605-4421 · tillbaka i lager' }],
-    at: 'right-3 bottom-3 sm:right-5 sm:bottom-5 items-end',
-    ms: 7000,
+    // Bottom left, clear of the phone; it rises once the phone shows "Order avslutad!".
+    at: 'bottom-3 sm:bottom-5 items-start',
+    toastAt: 7900,
+    ms: 10500,
   },
   {
     title: 'Notis när ordern kan faktureras',
@@ -122,14 +129,13 @@ const STEPS: Step[] = [
 ];
 
 // Each layer box has its image's aspect ratio inside the 4:3 stage, so marks and zoom origins
-// can be given in % of the screenshot. The truck photo is wider and starts at the left (the
-// truck). The dashboard is shifted so its app sidebar (the left 18.1%) falls outside the stage
-// and only the content area shows.
+// can be given in % of the screenshot. The dashboard is shifted so its app sidebar (the left
+// 18.1%) falls outside the stage and only the content area shows.
 // Quality must be one of images.qualities in next.config (75, 90): 90 keeps UI text crisp.
-const LAYERS: { id: Exclude<LayerId, 'fortnox'>; src: string; box: string; sizes: string; quality: 75 | 90 }[] = [
+// Step 3 (QR) and step 6 (Fortnox) are drawn in code instead.
+const LAYERS: { id: Exclude<LayerId, 'qr' | 'fortnox'>; src: string; box: string; sizes: string; quality: 75 | 90 }[] = [
   { id: 'maskiner', src: '/screens/maskiner-v2.png', box: 'left-0 w-full h-full', sizes: '(min-width: 1024px) 1000px, 150vw', quality: 90 },
   { id: 'order', src: '/screens/order-v2.png', box: 'left-0 w-full h-full', sizes: '(min-width: 1024px) 640px, 100vw', quality: 90 },
-  { id: 'retur', src: '/Rental-truck-demo-picture.png', box: 'left-0 w-[158.4%] h-full', sizes: '(min-width: 1024px) 1000px, 160vw', quality: 75 },
   { id: 'notiser', src: '/screens/dashboard-v2.png', box: 'left-[-22.1%] w-[122.1%] aspect-[16/10]', sizes: '(min-width: 1024px) 790px, 125vw', quality: 90 },
 ];
 
@@ -288,6 +294,11 @@ export default function FlowTour() {
               );
             })}
 
+            {/* QR: someone scans the label on the machine and registers the return in the phone */}
+            <div className={`flow-layer absolute inset-0 @container ${step.layer === 'qr' ? 'opacity-100' : 'opacity-0'}`}>
+              <FlowQrScene play={step.layer === 'qr'} />
+            </div>
+
             {/* Fortnox: the order travels from FleetOS to Fortnox, field by field */}
             <div className={`flow-layer absolute inset-0 bg-ink flex flex-col items-center justify-center gap-[8%] px-[8%] ${step.layer === 'fortnox' ? 'opacity-100' : 'opacity-0'}`}>
               <div className="dot-field-dark absolute inset-0" />
@@ -326,13 +337,13 @@ export default function FlowTour() {
                 className={`absolute flex flex-col gap-1.5 sm:gap-2 left-3 sm:left-5 ${s.at} transition-opacity duration-300 ${i === active ? 'opacity-100' : 'opacity-0'}`}
               >
                 {s.toasts.map((t, j) => (
-                  <FlowToast key={t.title} {...t} on={i === active} delay={650 + j * 900} />
+                  <FlowToast key={t.title} {...t} on={i === active} delay={reduced ? j * 150 : (s.toastAt ?? 650) + j * 900} />
                 ))}
               </div>
             ))}
           </div>
         </div>
-        <p className="mt-3 text-[12px] text-slate-400">Skärmbilder från den interaktiva demon med exempeldata.</p>
+        <p className="mt-3 text-[12px] text-slate-400">Med exempeldata från den interaktiva demon.</p>
       </div>
     </div>
   );

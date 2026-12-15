@@ -333,3 +333,68 @@ a:focus-visible, button:focus-visible {
   .flow-toast, .flow-mark, .flow-chip { animation: fade-only 300ms ease both; }
   .flow-ping { animation: none; opacity: 0; }
 }
+
+/* Flow tour, step 3: scanning the QR label on a machine (FlowQrScene).
+   Every element's resting style is its final state; the animations only run under .qr-play and
+   most of them only give a "from" keyframe, so they end exactly on that resting style.
+   Times are moments in one 10 s timeline: phone 0.15 s, scan 1.2 s, link 2.5 s, /qr page 3.15 s,
+   return step 1 4.5 s, step 2 6 s, "Order avslutad!" 7.45 s. */
+.qr-metal {
+  background:
+    radial-gradient(120% 90% at 18% 0%, rgb(255 255 255 / 0.3), transparent 55%),
+    linear-gradient(135deg, #F7C84A 0%, #EDB021 55%, #D9980B 100%);
+}
+.qr-bolt {
+  background: radial-gradient(circle at 35% 35%, #FFE7A3 0 18%, #B47C05 55%, #7A5304 100%);
+  box-shadow: 0 0.15cqw 0.3cqw rgb(80 50 0 / 0.45);
+}
+.qr-hazard {
+  background: repeating-linear-gradient(-45deg, #1C1A17 0 2.4cqw, #F2B92A 2.4cqw 4.8cqw);
+  box-shadow: inset 0 0.5cqw 0 rgb(0 0 0 / 0.25);
+}
+.qr-photo { background: linear-gradient(165deg, #A9B6C6 0 36%, #F2B92A 36% 74%, #2B2F36 74%); }
+.qr-bracket { border-color: #5BC8A1; }
+.qr-scanline, .qr-tap { opacity: 0; }
+.qr-screen-b, .qr-screen-c, .qr-screen-d { opacity: 0; }
+
+@keyframes qr-phone-in { from { opacity: 0; transform: translate(14%, 34%) rotate(6deg); } }
+@keyframes qr-focus { from { filter: blur(3px); transform: scale(1.22); } }
+@keyframes qr-scan {
+  0% { top: 6%; opacity: 0; }
+  10% { opacity: 1; }
+  50% { top: 94%; }
+  85% { top: 40%; opacity: 1; }
+  100% { top: 40%; opacity: 0; }
+}
+@keyframes qr-lock { from { border-color: rgb(255 255 255 / 0.9); transform: scale(1.12); } }
+@keyframes qr-rise { from { opacity: 0; transform: translateY(35%) scale(0.92); } }
+/* A new screen pushes in from the right, as in the app; it is opaque the whole way. */
+@keyframes qr-push { from { opacity: 1; transform: translateX(100%); } to { opacity: 1; transform: none; } }
+@keyframes qr-tap { 0% { opacity: 0; transform: scale(0.3); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.4); } }
+@keyframes qr-select { from { border-color: #E2E8F0; background-color: #FFFFFF; color: #64748B; } }
+@keyframes qr-fade { from { opacity: 0; } }
+@keyframes qr-pop { from { opacity: 0; transform: scale(0.5); } }
+
+.qr-play .qr-phone { animation: qr-phone-in 900ms var(--ease-out-strong) 150ms both; }
+.qr-play .qr-focus { animation: qr-focus 1000ms var(--ease-out-strong) 700ms both; }
+.qr-play .qr-scanline { animation: qr-scan 1500ms ease-in-out 1200ms both; }
+.qr-play .qr-bracket { animation: qr-lock 300ms var(--ease-out-strong) 2450ms both; }
+.qr-play .qr-pill { animation: qr-rise 450ms var(--ease-out-strong) 2500ms both; }
+.qr-play .qr-tap { animation: qr-tap 550ms ease-out both; }
+.qr-play .qr-screen-b { animation: qr-push 450ms var(--ease-drawer) 3150ms both; }
+.qr-play .qr-screen-c { animation: qr-push 450ms var(--ease-drawer) 4500ms both; }
+.qr-play .qr-select { animation: qr-select 300ms ease 4950ms both; }
+.qr-play .qr-hours { animation: qr-fade 300ms ease 5250ms both; }
+.qr-play .qr-screen-d { animation: qr-push 450ms var(--ease-drawer) 6000ms both; }
+.qr-play .qr-photo { animation: qr-pop 400ms var(--ease-out-strong) 6250ms both; }
+.qr-play .qr-photo + .qr-photo { animation-delay: 6500ms; }
+.qr-play .qr-screen-e { animation: qr-push 450ms var(--ease-drawer) 7450ms both; }
+.qr-play .qr-check { animation: qr-pop 550ms cubic-bezier(0.34, 1.56, 0.64, 1) 7600ms both; }
+
+/* Reduced motion: no camera move or taps; the scene shows its final state and fades in with the layer. */
+@media (prefers-reduced-motion: reduce) {
+  .qr-play .qr-phone, .qr-play .qr-focus, .qr-play .qr-scanline, .qr-play .qr-bracket,
+  .qr-play .qr-pill, .qr-play .qr-tap, .qr-play .qr-screen-b, .qr-play .qr-screen-c,
+  .qr-play .qr-select, .qr-play .qr-hours, .qr-play .qr-screen-d, .qr-play .qr-photo,
+  .qr-play .qr-screen-e, .qr-play .qr-check { animation: none; }
+}
