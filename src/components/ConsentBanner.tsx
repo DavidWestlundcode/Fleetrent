@@ -7,7 +7,10 @@ import {
   subscribeConsentOpen,
 } from '@/lib/consent';
 
-// Server snapshot: the banner is never part of the server HTML, only shown after hydration.
+// Server snapshot. The banner IS part of the server HTML on marketing pages, so it paints with the
+// page instead of appearing after hydration (it was the LCP element on mobile, seconds late).
+// Visitors who already chose get it hidden before paint by CONSENT_PREFLIGHT_SCRIPT in the root
+// layout, and removed on hydration below.
 const SERVER = 'server';
 
 /**
@@ -21,8 +24,8 @@ export function ConsentBanner() {
 
   useEffect(() => subscribeConsentOpen(() => setReopened(true)), []);
 
-  if (raw === SERVER || !isMarketingPath(pathname)) return null;
-  if (!reopened && parseConsent(raw) !== null) return null;
+  if (!isMarketingPath(pathname)) return null;
+  if (!reopened && raw !== SERVER && parseConsent(raw) !== null) return null;
 
   const choose = (marketing: boolean) => {
     saveConsent(marketing);
@@ -34,6 +37,8 @@ export function ConsentBanner() {
 
   return (
     <div
+      data-consent-banner=""
+      data-reopened={reopened ? '' : undefined}
       role="region"
       aria-label="Cookie-inställningar"
       className="fixed inset-x-3 bottom-3 z-[60] rounded-2xl bg-white p-5 shadow-xl shadow-slate-900/10 ring-1 ring-slate-900/10 sm:inset-x-auto sm:bottom-5 sm:left-5 sm:max-w-[420px]"

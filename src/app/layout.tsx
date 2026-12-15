@@ -5,6 +5,7 @@ import { MarketingTags } from '@/components/MarketingTags';
 import { ConsentBanner } from '@/components/ConsentBanner';
 import { LeadSourceTracker } from '@/components/LeadSourceTracker';
 import { SITE_URL } from '@/lib/seo';
+import { CONSENT_PREFLIGHT_SCRIPT } from '@/lib/consent';
 import './globals.css';
 
 const jakarta = Plus_Jakarta_Sans({
@@ -53,6 +54,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="sv" className={`h-full ${jakarta.variable}`}>
+      <head>
+        {/* Must run before paint, so a plain inline script (next/script runs later). */}
+        <script dangerouslySetInnerHTML={{ __html: CONSENT_PREFLIGHT_SCRIPT }} />
+      </head>
       <body className="h-full bg-slate-50">
         <ChunkErrorReload />
         {/* Google Ads + Meta Pixel: only after cookie consent, and only on marketing pages. */}

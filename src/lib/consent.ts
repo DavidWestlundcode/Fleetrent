@@ -20,6 +20,24 @@ const MARKETING_PREFIXES = [
   '/integritetspolicy', '/gdpr', '/skraddarsydd-dashboard', '/verktygshantering', '/mallar', '/demo',
 ];
 
+/**
+ * Inline script for <head>, run before the page paints. The banner is part of the server HTML (so
+ * it paints with the page and doesn't become a late LCP element); this hides it at once for
+ * visitors who already made a valid choice, so it never flashes. Same rules as parseConsent.
+ */
+// Joined at runtime on purpose: the build's minifier folded the template-literal version wrongly
+// and dropped part of the string (a syntax error in the page).
+export const CONSENT_PREFLIGHT_SCRIPT = [
+  'try{',
+  'var r=localStorage.getItem(' + JSON.stringify(STORAGE_KEY) + ');',
+  'var c=r?JSON.parse(r):null;',
+  'if(c&&typeof c.marketing==="boolean"&&typeof c.at==="string"&&!(Date.now()-new Date(c.at).getTime()>' + MAX_AGE_MS + ')){',
+  'var s=document.createElement("style");',
+  's.textContent="[data-consent-banner]:not([data-reopened]){display:none}";',
+  'document.head.appendChild(s)',
+  '}}catch(e){}',
+].join('');
+
 export function isMarketingPath(pathname: string | null): boolean {
   if (!pathname) return false;
   if (pathname === '/') return true;
