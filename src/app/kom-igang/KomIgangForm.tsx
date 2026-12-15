@@ -98,56 +98,56 @@ export default function KomIgangForm() {
                 </div>
               </fieldset>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">Ditt namn *</label>
+                  <label htmlFor="kom-name" className="block text-sm font-medium text-slate-700 mb-1.5">Ditt namn *</label>
                   <div className="relative">
                     <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                    <input type="text" required value={form.name}
+                    <input id="kom-name" name="name" autoComplete="name" type="text" required value={form.name}
                       onChange={(e) => setForm({ ...form, name: e.target.value })}
-                      className="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full pl-9 pr-3 py-2.5 text-base sm:text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                       placeholder="För- och efternamn" />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">Företag *</label>
+                  <label htmlFor="kom-company" className="block text-sm font-medium text-slate-700 mb-1.5">Företag *</label>
                   <div className="relative">
                     <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                    <input type="text" required value={form.company}
+                    <input id="kom-company" name="company" autoComplete="organization" type="text" required value={form.company}
                       onChange={(e) => setForm({ ...form, company: e.target.value })}
-                      className="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full pl-9 pr-3 py-2.5 text-base sm:text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                       placeholder="Företagsnamn" />
                   </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">E-post *</label>
+                  <label htmlFor="kom-email" className="block text-sm font-medium text-slate-700 mb-1.5">E-post *</label>
                   <div className="relative">
                     <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                    <input type="email" required value={form.email}
+                    <input id="kom-email" name="email" autoComplete="email" type="email" required value={form.email}
                       onChange={(e) => setForm({ ...form, email: e.target.value })}
-                      className="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full pl-9 pr-3 py-2.5 text-base sm:text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                       placeholder="namn@foretag.se" />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">Telefon *</label>
+                  <label htmlFor="kom-phone" className="block text-sm font-medium text-slate-700 mb-1.5">Telefon *</label>
                   <div className="relative">
                     <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                    <input type="tel" required value={form.phone}
+                    <input id="kom-phone" name="phone" autoComplete="tel" type="tel" required value={form.phone}
                       onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                      className="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full pl-9 pr-3 py-2.5 text-base sm:text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                       placeholder="070-000 00 00" />
                   </div>
                 </div>
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">Antal maskiner i flottan</label>
-                <select value={form.machines} onChange={(e) => setForm({ ...form, machines: e.target.value })}
-                  className="w-full px-3 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+                <label htmlFor="kom-machines" className="block text-sm font-medium text-slate-700 mb-1.5">Antal maskiner i flottan</label>
+                <select id="kom-machines" name="machines" value={form.machines} onChange={(e) => setForm({ ...form, machines: e.target.value })}
+                  className="w-full px-3 py-2.5 text-base sm:text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
                   <option value="">Välj intervall</option>
                   <option value="1-10">1–10 maskiner</option>
                   <option value="11-25">11–25 maskiner</option>
@@ -158,13 +158,13 @@ export default function KomIgangForm() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">Meddelande</label>
+                <label htmlFor="kom-message" className="block text-sm font-medium text-slate-700 mb-1.5">Meddelande</label>
                 <div className="relative">
                   <MessageSquare className="absolute left-3 top-3 w-4 h-4 text-slate-400" />
-                  <textarea value={form.message}
+                  <textarea id="kom-message" name="message" value={form.message}
                     onChange={(e) => setForm({ ...form, message: e.target.value })}
                     rows={3}
-                    className="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                    className="w-full pl-9 pr-3 py-2.5 text-base sm:text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
                     placeholder="Berätta kort om er verksamhet och vad ni letar efter..." />
                 </div>
               </div>
