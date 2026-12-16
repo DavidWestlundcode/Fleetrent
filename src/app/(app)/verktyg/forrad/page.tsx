@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { PackageOpen, PackageCheck, X, TriangleAlert, Keyboard, Camera, Search } from 'lucide-react';
+import { PackageOpen, PackageCheck, X, TriangleAlert, Keyboard, Camera } from 'lucide-react';
 import Header from '@/components/layout/Header';
 import { useCanManage, useVerktyg, defaultStore } from '@/lib/verktyg/store';
 import { daysSince, timeAgo, firstName } from '@/lib/verktyg/format';
@@ -9,6 +9,7 @@ import {
   Avatar, Card, ErrorText, EventIcon, Flash, ProjectTag, StatusBadge, ToolIcon, describeEvent, inputCls, useLookups,
 } from '@/components/verktyg/ui';
 import { ScanBox } from '@/components/verktyg/ScanBox';
+import { PickBox } from '@/components/verktyg/PickBox';
 import { ConsumablePicker, type Picked } from '@/components/verktyg/consumables';
 import type { Tool } from '@/lib/verktyg/types';
 
@@ -28,13 +29,11 @@ export default function ForradPage() {
   const [serviceFor, setServiceFor] = useState<Set<string>>(() => new Set());
   const [picked, setPicked] = useState<Picked>([]);
   const [note, setNote] = useState('');
-  const [personQ, setPersonQ] = useState('');
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
   const workers = people.filter((p) => p.active).sort((a, b) => a.name.localeCompare(b.name, 'sv'));
-  const shownWorkers = personQ.trim() ? workers.filter((p) => p.name.toLowerCase().includes(personQ.trim().toLowerCase())) : workers;
   const activeProjects = projects.filter((p) => p.active).sort((a, b) => a.code.localeCompare(b.code, 'sv', { numeric: true }));
   const basketTools = basket.map((id) => lk.tool.get(id)).filter(Boolean) as Tool[];
   const basketCategories = useMemo(() => Array.from(new Set(basketTools.map((t) => t.category).filter(Boolean))), [basketTools]);
@@ -157,48 +156,40 @@ export default function ForradPage() {
             {mode === 'ut' && (
               <>
                 <Step n={1} title="Vem hämtar?">
-                  {workers.length > 12 && (
-                    <div className="relative mb-2 max-w-xs">
-                      <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" aria-hidden />
-                      <input value={personQ} onChange={(e) => setPersonQ(e.target.value)} placeholder="Sök person" className={`${inputCls} pl-8`} />
-                    </div>
-                  )}
                   {workers.length === 0 ? <p className="text-[13px] text-slate-500">Lägg upp personal under Personal först.</p> : (
-                    <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2">
-                      {shownWorkers.map((p) => (
-                        <button
-                          key={p.id}
-                          onClick={() => choosePerson(p.id)}
-                          className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${personId === p.id ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-500' : 'border-slate-200 bg-white hover:border-slate-300'}`}
-                        >
-                          <Avatar person={p} size="w-8 h-8 text-[11px]" />
-                          <span className="min-w-0">
-                            <span className="block text-[13px] font-semibold text-slate-900 truncate">{p.name}</span>
-                            <span className="block text-[11px] text-slate-400 truncate">{p.title}</span>
-                          </span>
-                        </button>
-                      ))}
-                    </div>
+                    <PickBox
+                      options={workers.map((p) => ({
+                        id: p.id,
+                        title: p.name,
+                        sub: p.title,
+                        lead: <Avatar person={p} size="w-8 h-8 text-[11px]" />,
+                        keywords: [p.email, p.phone],
+                      }))}
+                      value={personId}
+                      onChange={choosePerson}
+                      placeholder="Sök på namn eller välj i listan"
+                      label="Vem hämtar"
+                      noun={['person', 'personer']}
+                    />
                   )}
                 </Step>
 
                 <Step n={2} title="Till vilket projekt?">
                   {activeProjects.length === 0 ? <p className="text-[13px] text-slate-500">Lägg upp projekt under Projekt först.</p> : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">
-                      {activeProjects.map((p) => (
-                        <button
-                          key={p.id}
-                          onClick={() => setProjectId(p.id)}
-                          className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${projectId === p.id ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-500' : 'border-slate-200 bg-white hover:border-slate-300'}`}
-                        >
-                          <ProjectTag project={p} className="px-2 py-1 text-[12px]" />
-                          <span className="min-w-0">
-                            <span className="block text-[13px] font-semibold text-slate-900 truncate">{p.name || p.code}</span>
-                            <span className="block text-[11px] text-slate-400 truncate">{p.place}</span>
-                          </span>
-                        </button>
-                      ))}
-                    </div>
+                    <PickBox
+                      options={activeProjects.map((p) => ({
+                        id: p.id,
+                        title: p.name || p.code,
+                        sub: p.place,
+                        lead: <ProjectTag project={p} className="px-2 py-1 text-[12px] min-w-12 justify-center" />,
+                        keywords: [p.code],
+                      }))}
+                      value={projectId}
+                      onChange={(id) => { setProjectId(id); setDone(null); }}
+                      placeholder="Sök på projektnummer, namn eller plats"
+                      label="Till vilket projekt"
+                      noun={['projekt', 'projekt']}
+                    />
                   )}
                 </Step>
               </>
