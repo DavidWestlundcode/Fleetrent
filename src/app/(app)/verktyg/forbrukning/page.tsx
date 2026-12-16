@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Plus, PackagePlus, ClipboardCheck, Pencil, Package, Bell, Download, Minus } from 'lucide-react';
 import Header from '@/components/layout/Header';
-import { useCanManage, useVerktyg } from '@/lib/verktyg/store';
+import { useCanManage, useMe, useVerktyg } from '@/lib/verktyg/store';
 import { formatDateTime, formatQty } from '@/lib/verktyg/format';
 import { exportToCsv } from '@/lib/csv';
 import { DEFAULT_CATEGORIES, type Consumable } from '@/lib/verktyg/types';
@@ -385,8 +385,11 @@ function StockModal({ item, mode, onClose, onDone }: { item: Consumable; mode: '
 
 function TakeModal({ onClose, onDone }: { onClose: () => void; onDone: (msg: string) => void }) {
   const { people, projects, takeConsumables } = useVerktyg();
+  const manage = useCanManage();
+  const me = useMe();
   const [picked, setPicked] = useState<Picked>([]);
-  const [personId, setPersonId] = useState('');
+  // A technician takes for themselves; the store room registers for anyone.
+  const [personId, setPersonId] = useState(manage ? '' : me?.id ?? '');
   const [projectId, setProjectId] = useState('');
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
@@ -406,10 +409,14 @@ function TakeModal({ onClose, onDone }: { onClose: () => void; onDone: (msg: str
       <div className="space-y-3">
         <div className="grid grid-cols-2 gap-3">
           <Field label="Vem">
-            <select value={personId} onChange={(e) => setPersonId(e.target.value)} className={inputCls}>
-              <option value="">Välj person</option>
-              {people.filter((p) => p.active).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
+            {manage ? (
+              <select value={personId} onChange={(e) => setPersonId(e.target.value)} className={inputCls}>
+                <option value="">Välj person</option>
+                {people.filter((p) => p.active).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            ) : (
+              <p className={`${inputCls} bg-slate-50 text-slate-700`}>{me ? `${me.name} (du)` : 'Kontot är inte kopplat'}</p>
+            )}
           </Field>
           <Field label="Projekt">
             <select value={projectId} onChange={(e) => setProjectId(e.target.value)} className={inputCls}>

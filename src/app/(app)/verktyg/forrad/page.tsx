@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { PackageOpen, PackageCheck, X, TriangleAlert, Keyboard, Camera } from 'lucide-react';
 import Header from '@/components/layout/Header';
 import { useCanManage, useVerktyg, defaultStore } from '@/lib/verktyg/store';
@@ -15,9 +16,35 @@ import type { Tool } from '@/lib/verktyg/types';
 
 type Mode = 'ut' | 'in';
 
+// The store-room counter registers for other people, so it is for the store room and management.
+// A technician handles their own tools from the tool itself, in the phone or on the computer.
 export default function ForradPage() {
-  const { tools, people, projects, locations, events, consumables, userId, now, register } = useVerktyg();
   const manage = useCanManage();
+  if (manage) return <Counter />;
+  return (
+    <>
+      <Header title="Förråd" subtitle="Lämna ut och ta emot vid disken" />
+      <main className="flex-1 overflow-y-auto bg-slate-50/60">
+        <div className="p-3 sm:p-6">
+          <Card className="p-6 max-w-xl space-y-3">
+            <h2 className="text-[16px] font-semibold text-slate-900">Förrådsdisken sköts av förrådet</h2>
+            <p className="text-[13.5px] text-slate-600 leading-relaxed">
+              Här lämnar förrådet ut och tar emot verktyg åt andra. Själv tar du ut, lämnar över och lämnar tillbaka
+              dina verktyg genom att skanna QR-koden med mobilen, eller genom att öppna verktyget under Verktyg &amp; maskiner.
+            </p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <Link href="/mobil" className="inline-flex items-center px-3 py-2 rounded-lg bg-blue-600 text-white text-[13px] font-semibold hover:bg-blue-700">Mina verktyg</Link>
+              <Link href="/verktyg/lista" className="inline-flex items-center px-3 py-2 rounded-lg border border-slate-200 text-[13px] font-medium text-slate-700 hover:bg-slate-50">Verktyg &amp; maskiner</Link>
+            </div>
+          </Card>
+        </div>
+      </main>
+    </>
+  );
+}
+
+function Counter() {
+  const { tools, people, projects, locations, events, consumables, userId, now, register } = useVerktyg();
   const lk = useLookups();
   const stores = locations.filter((l) => l.active && l.kind === 'forrad');
   const [storeId, setStoreId] = useState(() => defaultStore(locations)?.id ?? '');
@@ -127,9 +154,6 @@ export default function ForradPage() {
       <main className="flex-1 overflow-y-auto bg-slate-50/60">
         <div className="p-3 sm:p-6 grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-6">
           <div className="space-y-5 min-w-0">
-            {!manage && (
-              <p className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-[13px] text-amber-800">Du kan registrera här, men bara ledning och förråd kan skicka verktyg på service.</p>
-            )}
             <div className="flex flex-wrap items-center gap-3">
               <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-200/60 w-full max-w-md" role="tablist">
                 {([['ut', 'Lämna ut', PackageOpen], ['in', 'Ta emot', PackageCheck]] as const).map(([m, label, Icon]) => (
@@ -230,7 +254,7 @@ export default function ForradPage() {
                                   : `Låg i ${lk.location.get(tool.locationId ?? '')?.name ?? 'okänd plats'}.`}
                                 {home?.kind === 'bil' && <> Hör hemma i {home.name}.</>}
                               </p>
-                              {manage && tool.status !== 'service' && !(tool.status === 'inne' && tool.locationId === storeId) && (
+                              {tool.status !== 'service' && !(tool.status === 'inne' && tool.locationId === storeId) && (
                                 <label className="mt-1.5 inline-flex items-center gap-2 text-[12.5px] text-slate-700 cursor-pointer select-none">
                                   <input
                                     type="checkbox"

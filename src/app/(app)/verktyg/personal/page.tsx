@@ -23,8 +23,8 @@ const ROLE_LABEL: Record<string, string> = {
 };
 
 const ROLE_HELP: Record<string, string> = {
-  tekniker: 'Scannar verktyg i mobilen: tar ut, lämnar tillbaka, lämnar över och rapporterar skador.',
-  forrad: 'Allt en tekniker kan, plus förrådsdisken, registret, servicebilar och förbrukning.',
+  tekniker: 'Hanterar sina egna verktyg, i mobilen eller på datorn: tar ut, tar över, lämnar över, lämnar tillbaka och rapporterar skador.',
+  forrad: 'Allt en tekniker kan, plus registrerar åt andra vid förrådsdisken, service, saknade verktyg, registret, servicebilar och lagersaldon.',
   admin: 'Allt ovan, plus inloggningar och roller.',
 };
 

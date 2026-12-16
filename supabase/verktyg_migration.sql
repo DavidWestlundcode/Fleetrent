@@ -320,6 +320,12 @@ EXCEPTION WHEN undefined_object THEN NULL; END $$;
 --      saknas       markeras som saknat
 --      skada        skadeanmälan med kommentar, nuläget ändras inte
 --      atgardad     skadeanmälan stängs (ledning/förråd)
+--
+--    Ledning och förråd registrerar åt vem som helst. En tekniker
+--    hanterar bara sina egna verktyg, oavsett om det sker i mobilen
+--    eller på datorn: tar ut till sig själv, tar över från en kollega,
+--    lämnar över, byter projekt och lämnar tillbaka det som står på
+--    hen, lägger verktyg i sin egen bil och rapporterar skador.
 -- ============================================================
 CREATE OR REPLACE FUNCTION verktyg_registrera(
   p_tool_id     UUID,
@@ -393,6 +399,51 @@ BEGIN
     WHERE organization_id = v_org AND user_id = auth.uid() LIMIT 1;
 
   v_ev_from := v_tool.holder_id;
+
+  -- En tekniker hanterar bara sina egna verktyg. Samma regler som knapparna
+  -- i mobilen och på datorn; här stoppas allt annat.
+  IF NOT v_manager THEN
+    IF v_by_person IS NULL AND p_type <> 'skada' THEN
+      RAISE EXCEPTION 'Ditt konto är inte kopplat till någon i personalen. Be en admin koppla det.';
+    END IF;
+    CASE p_type
+      WHEN 'uttag' THEN
+        IF p_person_id IS DISTINCT FROM v_by_person THEN
+          RAISE EXCEPTION 'Du kan bara ta ut verktyg till dig själv. Förrådet lämnar ut åt andra.';
+        END IF;
+        IF v_tool.status = 'ute' THEN
+          RAISE EXCEPTION 'Verktyget är redan utlämnat. Har du fått det av en kollega: välj "Jag har tagit över den".';
+        END IF;
+      WHEN 'overlamning' THEN
+        IF v_tool.holder_id IS DISTINCT FROM v_by_person AND p_person_id IS DISTINCT FROM v_by_person THEN
+          RAISE EXCEPTION 'Du kan bara lämna över verktyg som står på dig, eller ta över ett verktyg själv.';
+        END IF;
+      WHEN 'byt_projekt' THEN
+        IF v_tool.holder_id IS DISTINCT FROM v_by_person THEN
+          RAISE EXCEPTION 'Du kan bara byta projekt på verktyg som står på dig.';
+        END IF;
+      WHEN 'retur' THEN
+        IF NOT ((v_tool.status = 'ute' AND v_tool.holder_id = v_by_person) OR v_tool.status = 'saknas') THEN
+          RAISE EXCEPTION 'Du kan bara lämna tillbaka verktyg som står på dig. Förrådet registrerar returer åt andra.';
+        END IF;
+        IF v_loc_kind = 'bil' AND NOT EXISTS (
+          SELECT 1 FROM tool_locations WHERE id = p_location_id AND driver_id = v_by_person) THEN
+          RAISE EXCEPTION 'Du kan bara lägga verktyg i din egen bil';
+        END IF;
+      WHEN 'flytt' THEN
+        IF v_loc_kind = 'bil' AND NOT (v_tool.status = 'inne' OR (v_tool.status = 'ute' AND v_tool.holder_id = v_by_person)) THEN
+          RAISE EXCEPTION 'Verktyget står på någon annan eller är borta. Du kan bara lägga verktyg som står inne eller på dig i bilen.';
+        END IF;
+        IF v_loc_kind = 'forrad' AND NOT (v_tool.status = 'inne' AND EXISTS (
+          SELECT 1 FROM tool_locations WHERE id = v_tool.location_id AND kind = 'bil' AND driver_id = v_by_person)) THEN
+          RAISE EXCEPTION 'Du kan bara flytta verktyg från din egen bil till förrådet. Står det på dig: lämna tillbaka det.';
+        END IF;
+      WHEN 'saknas' THEN
+        RAISE EXCEPTION 'Bara ledning och förråd kan markera verktyg som saknade. Rapportera en skada eller hör av dig till förrådet.';
+      ELSE
+        NULL;
+    END CASE;
+  END IF;
 
   CASE p_type
     WHEN 'uttag' THEN
@@ -537,6 +588,7 @@ AS $$
 DECLARE
   v_org     UUID := get_org_id();
   v_person  UUID := p_person_id;
+  v_self    UUID;
   v_touched UUID[];
 BEGIN
   IF auth.uid() IS NULL OR v_org IS NULL THEN
@@ -544,6 +596,18 @@ BEGIN
   END IF;
   IF p_items IS NULL OR jsonb_typeof(p_items) <> 'array' OR jsonb_array_length(p_items) = 0 THEN
     RAISE EXCEPTION 'Välj minst en artikel';
+  END IF;
+  -- En tekniker tar bara ut till sig själv. Ledning och förråd registrerar åt andra.
+  IF NOT verktyg_kan_hantera() THEN
+    SELECT id INTO v_self FROM tool_people
+     WHERE organization_id = v_org AND user_id = auth.uid() AND active LIMIT 1;
+    IF v_self IS NULL THEN
+      RAISE EXCEPTION 'Ditt konto är inte kopplat till någon i personalen. Be en admin koppla det.';
+    END IF;
+    IF v_person IS NOT NULL AND v_person <> v_self THEN
+      RAISE EXCEPTION 'Du kan bara ta ut förbrukning till dig själv. Förrådet registrerar åt andra.';
+    END IF;
+    v_person := v_self;
   END IF;
   IF v_person IS NULL THEN
     SELECT id INTO v_person FROM tool_people WHERE organization_id = v_org AND user_id = auth.uid() LIMIT 1;

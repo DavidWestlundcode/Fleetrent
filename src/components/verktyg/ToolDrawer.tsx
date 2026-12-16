@@ -5,10 +5,11 @@ import Link from 'next/link';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   X, Printer, PackageCheck, PackageOpen, Wrench, TriangleAlert, Pencil, Car, Phone, MessageSquareText, ArrowRight,
+  ArrowLeftRight, CircleCheck, Warehouse,
 } from 'lucide-react';
-import { useCanManage, useVerktyg } from '@/lib/verktyg/store';
+import { defaultStore, useCanManage, useMe, useVerktyg } from '@/lib/verktyg/store';
 import { daysSince, formatDate, formatKr, telHref, timeAgo, toolPageHref, toolQrUrl } from '@/lib/verktyg/format';
-import type { EventType, Tool, ToolEvent } from '@/lib/verktyg/types';
+import type { EventType, Location, Person, Tool, ToolEvent } from '@/lib/verktyg/types';
 import {
   Avatar, ErrorText, Field, Flash, ProjectTag, StatusBadge, ToolIcon, inputCls, useLookups, whereText,
 } from './ui';
@@ -42,12 +43,21 @@ export function useToolHistory(toolId: string) {
   return { history, loaded };
 }
 
+/**
+ * One registration to fill in. `self`: for the signed-in person (take out, take over, return
+ * your own) with no one to pick. `to`: a fixed place for a move, like "Lägg i Bil 2".
+ */
+type Form = { action: Action; self?: boolean; to?: string };
+const formKey = (f: Form) => `${f.action}:${f.self ? 'me' : ''}:${f.to ?? ''}`;
+
 /** Where the tool is right now, damage and latest note, and the buttons to register something. */
 export function ToolNow({ tool, history }: { tool: Tool; history: ToolEvent[] }) {
   const now = useVerktyg((s) => s.now);
+  const locations = useVerktyg((s) => s.locations);
   const manage = useCanManage();
+  const me = useMe();
   const lk = useLookups();
-  const [action, setAction] = useState<Action | null>(null);
+  const [form, setForm] = useState<Form | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
 
   const holder = lk.person.get(tool.holderId ?? '');
@@ -57,8 +67,8 @@ export function ToolNow({ tool, history }: { tool: Tool; history: ToolEvent[] })
   const driver = location?.kind === 'bil' ? lk.person.get(location.driverId ?? '') : null;
   const note = latestNote(history, tool.id);
 
-  const done = (msg: string) => { setAction(null); setFlash(msg); };
-  const open = (a: Action) => { setFlash(null); setAction(action === a ? null : a); };
+  const done = (msg: string) => { setForm(null); setFlash(msg); };
+  const open = (f: Form) => { setFlash(null); setForm(form && formKey(form) === formKey(f) ? null : f); };
 
   return (
     <>
@@ -97,11 +107,11 @@ export function ToolNow({ tool, history }: { tool: Tool; history: ToolEvent[] })
         </p>
       )}
       {tool.status === 'service' && (
-        <p className="text-[13px] text-slate-600">På service sedan {tool.since ? formatDate(tool.since) : '–'}. Kan inte lämnas ut förrän den är tillbaka.</p>
+        <p className="text-[13px] text-slate-600">På service sedan {sentence(tool.since ? formatDate(tool.since) : '–')} Kan inte lämnas ut förrän den är tillbaka.</p>
       )}
       {tool.status === 'saknas' && (
         <div className="rounded-xl bg-red-50 border border-red-100 p-3.5 text-[13px] text-red-800">
-          Saknas sedan {tool.since ? formatDate(tool.since) : '–'}.
+          Saknas sedan {sentence(tool.since ? formatDate(tool.since) : '–')}
           {(holder || project) && <> Senast hos {holder?.name ?? 'okänd'}{project ? ` på ${project.code} ${project.name}` : ''}.</>}
         </div>
       )}
@@ -113,7 +123,7 @@ export function ToolNow({ tool, history }: { tool: Tool; history: ToolEvent[] })
             <span><b>Skada anmäld</b>{tool.damageAt ? ` ${timeAgo(tool.damageAt, now)}` : ''}: {tool.damageNote}</span>
           </p>
           {manage && (
-            <button onClick={() => open('atgardad')} className="text-[12.5px] font-semibold text-orange-800 underline underline-offset-2 cursor-pointer">
+            <button onClick={() => open({ action: 'atgardad' })} className="text-[12.5px] font-semibold text-orange-800 underline underline-offset-2 cursor-pointer">
               Markera som åtgärdad
             </button>
           )}
@@ -129,27 +139,85 @@ export function ToolNow({ tool, history }: { tool: Tool; history: ToolEvent[] })
 
       <Flash>{flash}</Flash>
 
-      {action ? (
-        <ActionForm key={action} tool={tool} action={action} onDone={done} onCancel={() => setAction(null)} />
-      ) : (
+      {form ? (
+        <ActionForm key={formKey(form)} tool={tool} form={form} onDone={done} onCancel={() => setForm(null)} />
+      ) : manage ? (
         <div className="flex flex-wrap gap-2 pt-1">
           {tool.status !== 'service' && (
-            <ActionButton icon={PackageOpen} primary onClick={() => open('ut')}>
+            <ActionButton icon={PackageOpen} primary onClick={() => open({ action: 'ut' })}>
               {tool.status === 'ute' ? 'Flytta till person eller projekt' : 'Lämna ut'}
             </ActionButton>
           )}
           {(tool.status !== 'inne' || tool.locationId !== tool.homeLocationId) && (
-            <ActionButton icon={PackageCheck} onClick={() => open('retur')}>
+            <ActionButton icon={PackageCheck} onClick={() => open({ action: 'retur' })}>
               {tool.status === 'service' ? 'Tillbaka från service' : 'Registrera retur'}
             </ActionButton>
           )}
-          {manage && <ActionButton icon={Car} onClick={() => open('flytt')}>Lägg i bil eller förråd</ActionButton>}
-          <ActionButton icon={TriangleAlert} onClick={() => open('skada')}>Rapportera skada</ActionButton>
-          {manage && tool.status !== 'service' && <ActionButton icon={Wrench} onClick={() => open('service')}>Skicka på service</ActionButton>}
-          {tool.status === 'ute' && <ActionButton icon={TriangleAlert} tone="red" onClick={() => open('saknas')}>Markera som saknad</ActionButton>}
+          <ActionButton icon={Car} onClick={() => open({ action: 'flytt' })}>Lägg i bil eller förråd</ActionButton>
+          <ActionButton icon={TriangleAlert} onClick={() => open({ action: 'skada' })}>Rapportera skada</ActionButton>
+          {tool.status !== 'service' && <ActionButton icon={Wrench} onClick={() => open({ action: 'service' })}>Skicka på service</ActionButton>}
+          {tool.status === 'ute' && <ActionButton icon={TriangleAlert} tone="red" onClick={() => open({ action: 'saknas' })}>Markera som saknad</ActionButton>}
         </div>
+      ) : (
+        <TechnicianButtons tool={tool} me={me} locations={locations} open={open} />
       )}
     </>
+  );
+}
+
+/**
+ * What a technician can do with a tool: the same as in the phone view, and nothing on someone
+ * else's behalf. The database enforces the same rules (verktyg_registrera).
+ */
+function TechnicianButtons({ tool, me, locations, open }: { tool: Tool; me: Person | null; locations: Location[]; open: (f: Form) => void }) {
+  const damage = <ActionButton icon={TriangleAlert} onClick={() => open({ action: 'skada' })}>Rapportera skada</ActionButton>;
+  if (!me) {
+    return (
+      <div className="space-y-2 pt-1">
+        <p className="text-[12.5px] text-slate-500">Ditt konto är inte kopplat till någon i personalen, så du kan bara rapportera skador. Be en admin koppla kontot under Personal.</p>
+        {damage}
+      </div>
+    );
+  }
+
+  const mine = tool.status === 'ute' && tool.holderId === me.id;
+  const myCars = locations.filter((l) => l.kind === 'bil' && l.active && l.driverId === me.id);
+  const carTarget = (tool.status === 'inne' || mine) ? myCars.find((c) => !(tool.status === 'inne' && tool.locationId === c.id)) ?? null : null;
+  const inMyCar = tool.status === 'inne' && myCars.some((c) => c.id === tool.locationId);
+  const store = defaultStore(locations);
+  const home = locations.find((l) => l.id === tool.homeLocationId && l.active) ?? store;
+
+  return (
+    <div className="space-y-2 pt-1">
+      <div className="flex flex-wrap gap-2">
+        {tool.status === 'inne' && (
+          <ActionButton icon={PackageOpen} primary onClick={() => open({ action: 'ut', self: true })}>Ta ut</ActionButton>
+        )}
+        {mine && (
+          <>
+            <ActionButton icon={PackageCheck} primary onClick={() => open({ action: 'retur', self: true })}>Lämna tillbaka</ActionButton>
+            <ActionButton icon={ArrowLeftRight} onClick={() => open({ action: 'ut' })}>Lämna över eller byt projekt</ActionButton>
+          </>
+        )}
+        {tool.status === 'ute' && !mine && (
+          <ActionButton icon={ArrowLeftRight} primary onClick={() => open({ action: 'ut', self: true })}>Jag har tagit över den</ActionButton>
+        )}
+        {tool.status === 'saknas' && (
+          <>
+            <ActionButton icon={CircleCheck} primary onClick={() => open({ action: 'ut', self: true })}>Hittad, jag tar den</ActionButton>
+            <ActionButton icon={PackageCheck} onClick={() => open({ action: 'retur', self: true })}>Hittad, lämna i {home?.name ?? 'förrådet'}</ActionButton>
+          </>
+        )}
+        {carTarget && <ActionButton icon={Car} onClick={() => open({ action: 'flytt', to: carTarget.id })}>Lägg i {carTarget.name}</ActionButton>}
+        {inMyCar && store && <ActionButton icon={Warehouse} onClick={() => open({ action: 'flytt', to: store.id })}>Till {store.name}</ActionButton>}
+        {damage}
+      </div>
+      {(tool.status === 'service' || (tool.status === 'ute' && !mine)) && (
+        <p className="text-[12px] text-slate-500">
+          {tool.status === 'service' ? 'Förrådet registrerar när den är tillbaka från service.' : 'Står den på någon annan registrerar förrådet returen.'}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -188,6 +256,11 @@ export function ToolQr({ tool }: { tool: Tool }) {
       </div>
     </div>
   );
+}
+
+/** Ends a sentence after a date like "15 dec." without doubling the full stop. */
+function sentence(text: string) {
+  return text.endsWith('.') ? text : `${text}.`;
 }
 
 /** How many of the latest events the drawer shows; the tool's own page has them all. */
@@ -284,16 +357,25 @@ function Shell({ onClose, title, head, children }: { onClose: () => void; title:
 }
 
 /** One registration from the management view: who/where as needed, plus note, photos and consumables. */
-function ActionForm({ tool, action, onDone, onCancel }: { tool: Tool; action: Action; onDone: (msg: string) => void; onCancel: () => void }) {
+function ActionForm({ tool, form, onDone, onCancel }: { tool: Tool; form: Form; onDone: (msg: string) => void; onCancel: () => void }) {
   const { people, projects, locations, consumables, register, tools } = useVerktyg();
+  const me = useMe();
   const lk = useLookups();
+  const { action, to } = form;
+  // Registering for yourself: the person is you, and a return goes where the tool belongs.
+  const self = !!form.self && !!me;
   const isOut = tool.status === 'ute';
-  const [personId, setPersonId] = useState(isOut ? tool.holderId ?? '' : '');
-  const [projectId, setProjectId] = useState(isOut ? tool.projectId ?? '' : '');
+  // The project the person most likely works on: where they already have tools.
+  const suggest = (pid: string) => tools.find((t) => t.status === 'ute' && t.holderId === pid && t.projectId)?.projectId ?? '';
+  const [personId, setPersonId] = useState(self ? me.id : isOut ? tool.holderId ?? '' : '');
+  const [projectId, setProjectId] = useState(isOut ? tool.projectId ?? '' : self ? suggest(me.id) : '');
   const [locationId, setLocationId] = useState(() => {
+    if (to) return to;
     if (action === 'retur') return tool.homeLocationId ?? locations.find((l) => l.kind === 'forrad' && l.active)?.id ?? '';
     return '';
   });
+  const homeNow = locations.find((l) => l.id === tool.homeLocationId && l.active) ?? defaultStore(locations);
+  const selfReturn = self && action === 'retur';
   const [note, setNote] = useState('');
   const [photos, setPhotos] = useState<File[]>([]);
   const [picked, setPicked] = useState<Picked>([]);
@@ -304,9 +386,6 @@ function ActionForm({ tool, action, onDone, onCancel }: { tool: Tool; action: Ac
   const activeProjects = projects.filter((p) => p.active).sort((a, b) => a.code.localeCompare(b.code, 'sv', { numeric: true }));
   const activeLocations = locations.filter((l) => l.active);
 
-  // The project the person most likely works on: where they already have tools.
-  const suggest = (pid: string) => tools.find((t) => t.status === 'ute' && t.holderId === pid && t.projectId)?.projectId ?? '';
-
   let type: EventType = action === 'ut' ? 'uttag' : action;
   if (action === 'ut' && isOut) type = personId !== tool.holderId ? 'overlamning' : 'byt_projekt';
   const changed = action !== 'ut' || !isOut || personId !== (tool.holderId ?? '') || projectId !== (tool.projectId ?? '');
@@ -314,6 +393,7 @@ function ActionForm({ tool, action, onDone, onCancel }: { tool: Tool; action: Ac
   const hasSuggestions = suggestedFor(consumables, tool.category).length > 0;
 
   const valid = action === 'ut' ? !!personId && !!projectId && changed
+    : selfReturn ? true
     : action === 'retur' || action === 'flytt' ? !!locationId
     : action === 'skada' ? note.trim().length > 0
     : true;
@@ -321,11 +401,11 @@ function ActionForm({ tool, action, onDone, onCancel }: { tool: Tool; action: Ac
   const first = lk.person.get(personId)?.name.split(' ')[0] ?? '';
   const code = lk.project.get(projectId)?.code ?? '';
   const label = {
-    uttag: `Lämna ut till ${first}${code ? ` · ${code}` : ''}`,
-    overlamning: `Lämna över till ${first}${code ? ` · ${code}` : ''}`,
+    uttag: self ? `Ta ut${code ? ` till ${code}` : ''}` : `Lämna ut till ${first}${code ? ` · ${code}` : ''}`,
+    overlamning: self ? `Ta över${code ? ` till ${code}` : ''}` : `Lämna över till ${first}${code ? ` · ${code}` : ''}`,
     byt_projekt: `Flytta till ${code}`,
-    retur: `Registrera retur${locationId ? ` till ${lk.location.get(locationId)?.name}` : ''}`,
-    flytt: `Lägg i ${lk.location.get(locationId)?.name ?? '…'}`,
+    retur: selfReturn ? `Lämna tillbaka till ${homeNow?.name ?? 'förrådet'}` : `Registrera retur${locationId ? ` till ${lk.location.get(locationId)?.name}` : ''}`,
+    flytt: `${lk.location.get(locationId)?.kind === 'forrad' ? 'Flytta till' : 'Lägg i'} ${lk.location.get(locationId)?.name ?? '…'}`,
     service: 'Skicka på service',
     saknas: 'Markera som saknad',
     skada: 'Skicka skadeanmälan',
@@ -340,7 +420,8 @@ function ActionForm({ tool, action, onDone, onCancel }: { tool: Tool; action: Ac
       type,
       personId: type === 'uttag' || type === 'overlamning' ? personId : null,
       projectId: type === 'uttag' || type === 'overlamning' || type === 'byt_projekt' ? projectId : null,
-      locationId: action === 'retur' || action === 'flytt' ? locationId : null,
+      // A technician's return goes where the tool belongs; the database picks it.
+      locationId: selfReturn ? null : action === 'retur' || action === 'flytt' ? locationId : null,
       note,
       photos,
       consumables: showConsumables ? picked : [],
@@ -348,10 +429,10 @@ function ActionForm({ tool, action, onDone, onCancel }: { tool: Tool; action: Ac
     setBusy(false);
     if (!res.ok) { setError(res.error); return; }
     const who = lk.person.get(personId)?.name;
-    const loc = lk.location.get(locationId)?.name;
+    const loc = selfReturn ? homeNow?.name ?? 'förrådet' : lk.location.get(locationId)?.name;
     onDone({
-      uttag: `Utlämnad till ${who}, projekt ${code}.`,
-      overlamning: `Överlämnad till ${who}, projekt ${code}.`,
+      uttag: self ? `Står på dig nu, projekt ${code}.` : `Utlämnad till ${who}, projekt ${code}.`,
+      overlamning: self ? `Nu står den på dig, projekt ${code}.` : `Överlämnad till ${who}, projekt ${code}.`,
       byt_projekt: `Flyttad till projekt ${code}.`,
       retur: `Tillbaka i ${loc}.`,
       flytt: `Ligger nu i ${loc}.`,
@@ -364,7 +445,32 @@ function ActionForm({ tool, action, onDone, onCancel }: { tool: Tool; action: Ac
 
   return (
     <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-3.5 space-y-3">
-      {action === 'ut' && (
+      {action === 'ut' && self && (
+        <div className="space-y-2">
+          <Field label={isOut ? 'Till vilket projekt?' : 'Vilket projekt ska den till?'}>
+            <select value={projectId} onChange={(e) => setProjectId(e.target.value)} className={inputCls}>
+              <option value="">Välj projekt</option>
+              {activeProjects.map((p) => <option key={p.id} value={p.id}>{p.code}{p.name ? ` – ${p.name}` : ''}</option>)}
+            </select>
+          </Field>
+          {activeProjects.length === 0 && <p className="text-[12px] text-amber-700">Inga projekt finns upplagda. Be förrådet lägga upp projektet.</p>}
+        </div>
+      )}
+
+      {selfReturn && (
+        <p className="text-[13px] text-slate-600">
+          {tool.name} lämnas tillbaka till <b className="text-slate-900">{homeNow?.name ?? 'förrådet'}</b>{homeNow?.kind === 'bil' ? ', bilen den hör hemma i' : ''}.
+        </p>
+      )}
+
+      {action === 'flytt' && to && (
+        <p className="text-[13px] text-slate-600">
+          {tool.name} hör hemma i <b className="text-slate-900">{lk.location.get(to)?.name}</b> från och med nu.
+          {lk.location.get(to)?.kind === 'bil' ? ' När den lämnas tillbaka hamnar den i bilen.' : ''}
+        </p>
+      )}
+
+      {action === 'ut' && !self && (
         <div className="grid grid-cols-2 gap-2">
           <Field label="Till vem">
             <select
@@ -390,7 +496,7 @@ function ActionForm({ tool, action, onDone, onCancel }: { tool: Tool; action: Ac
         </div>
       )}
 
-      {(action === 'retur' || action === 'flytt') && (
+      {(action === 'retur' || action === 'flytt') && !selfReturn && !to && (
         <Field label={action === 'retur' ? 'Tillbaka till' : 'Lägg i'} hint={action === 'flytt' ? 'Verktyget hör hemma där från och med nu.' : undefined}>
           <select value={locationId} onChange={(e) => setLocationId(e.target.value)} className={inputCls}>
             <option value="">Välj plats</option>
@@ -434,7 +540,7 @@ function ActionForm({ tool, action, onDone, onCancel }: { tool: Tool; action: Ac
           disabled={!valid || busy}
           className={`flex-1 px-3 py-2.5 rounded-lg text-white text-[13.5px] font-semibold disabled:bg-slate-300 disabled:cursor-not-allowed cursor-pointer ${action === 'saknas' ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-600 hover:bg-blue-700'}`}
         >
-          {busy ? 'Sparar…' : action === 'ut' && !(personId && projectId) ? 'Välj person och projekt' : label}
+          {busy ? 'Sparar…' : action === 'ut' && !(personId && projectId) ? (self ? 'Välj projekt' : 'Välj person och projekt') : !changed ? 'Välj en ny person eller ett nytt projekt' : label}
         </button>
         <button onClick={onCancel} className="px-3 py-2.5 rounded-lg text-[13px] font-medium text-slate-500 hover:bg-white cursor-pointer">Avbryt</button>
       </div>
