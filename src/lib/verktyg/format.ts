@@ -11,6 +11,11 @@ export function toolQrUrl(toolId: string) {
   return `${SITE_URL}/v/${toolId}`;
 }
 
+/** The tool's own page in the management view, with its whole history. */
+export function toolPageHref(toolId: string) {
+  return `/verktyg/lista/${toolId}`;
+}
+
 const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
 /** Compares internal numbers the way people type them: case, spaces and dashes don't matter. */

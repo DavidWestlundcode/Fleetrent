@@ -4,10 +4,10 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { QRCodeSVG } from 'qrcode.react';
 import {
-  X, Printer, PackageCheck, PackageOpen, Wrench, TriangleAlert, Pencil, Car, Phone, MessageSquareText,
+  X, Printer, PackageCheck, PackageOpen, Wrench, TriangleAlert, Pencil, Car, Phone, MessageSquareText, ArrowRight,
 } from 'lucide-react';
 import { useCanManage, useVerktyg } from '@/lib/verktyg/store';
-import { daysSince, formatDate, formatKr, telHref, timeAgo, toolQrUrl } from '@/lib/verktyg/format';
+import { daysSince, formatDate, formatKr, telHref, timeAgo, toolPageHref, toolQrUrl } from '@/lib/verktyg/format';
 import type { EventType, Tool, ToolEvent } from '@/lib/verktyg/types';
 import {
   Avatar, ErrorText, Field, Flash, ProjectTag, StatusBadge, ToolIcon, inputCls, useLookups, whereText,
@@ -19,45 +19,36 @@ import { ToolForm } from './tool-form';
 
 type Action = 'ut' | 'retur' | 'flytt' | 'service' | 'saknas' | 'skada' | 'atgardad';
 
-export function ToolDrawer({ toolId, onClose }: { toolId: string; onClose: () => void }) {
-  const tool = useVerktyg((s) => s.tools.find((t) => t.id === toolId));
+/** A tool's full history from the server, newest first, plus anything registered since it was loaded. */
+export function useToolHistory(toolId: string) {
   const liveEvents = useVerktyg((s) => s.events);
   const loadToolHistory = useVerktyg((s) => s.loadToolHistory);
-  const now = useVerktyg((s) => s.now);
-  const manage = useCanManage();
-  const lk = useLookups();
-  const [older, setOlder] = useState<ToolEvent[]>([]);
-  const [action, setAction] = useState<Action | null>(null);
-  const [flash, setFlash] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !editing && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, editing]);
+  const [older, setOlder] = useState<{ toolId: string; events: ToolEvent[] } | null>(null);
 
   useEffect(() => {
     let alive = true;
-    loadToolHistory(toolId).then((list) => { if (alive) setOlder(list); });
+    loadToolHistory(toolId).then((events) => { if (alive) setOlder({ toolId, events }); });
     return () => { alive = false; };
   }, [toolId, loadToolHistory]);
 
-  // Full history from the server, plus anything registered since it was loaded.
+  const loaded = older?.toolId === toolId;
   const history = useMemo(() => {
     const map = new Map<string, ToolEvent>();
-    for (const e of older) map.set(e.id, e);
+    if (older?.toolId === toolId) for (const e of older.events) map.set(e.id, e);
     for (const e of liveEvents) if (e.toolId === toolId) map.set(e.id, e);
     return Array.from(map.values()).sort((a, b) => b.ts - a.ts);
   }, [older, liveEvents, toolId]);
 
-  if (!tool) {
-    return (
-      <Shell onClose={onClose} title="Verktyget finns inte">
-        <p className="p-5 text-[13px] text-slate-500">Verktyget har tagits bort ur registret.</p>
-      </Shell>
-    );
-  }
+  return { history, loaded };
+}
+
+/** Where the tool is right now, damage and latest note, and the buttons to register something. */
+export function ToolNow({ tool, history }: { tool: Tool; history: ToolEvent[] }) {
+  const now = useVerktyg((s) => s.now);
+  const manage = useCanManage();
+  const lk = useLookups();
+  const [action, setAction] = useState<Action | null>(null);
+  const [flash, setFlash] = useState<string | null>(null);
 
   const holder = lk.person.get(tool.holderId ?? '');
   const project = lk.project.get(tool.projectId ?? '');
@@ -70,12 +61,170 @@ export function ToolDrawer({ toolId, onClose }: { toolId: string; onClose: () =>
   const open = (a: Action) => { setFlash(null); setAction(action === a ? null : a); };
 
   return (
+    <>
+      <StatusBadge tool={tool} size="md" />
+
+      {tool.status === 'ute' && holder && (
+        <div className="rounded-xl border border-slate-200 p-3.5 space-y-2.5">
+          <div className="flex items-center gap-2.5">
+            <Avatar person={holder} size="w-9 h-9 text-[12px]" />
+            <div className="min-w-0 flex-1">
+              <p className="text-[14px] font-semibold text-slate-900">{holder.name}</p>
+              <p className="text-[12px] text-slate-500">{[holder.title, holder.phone].filter(Boolean).join(' · ')}</p>
+            </div>
+            {holder.phone && (
+              <a href={telHref(holder.phone)} className="w-9 h-9 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center" aria-label={`Ring ${holder.name}`}>
+                <Phone className="w-4 h-4" />
+              </a>
+            )}
+          </div>
+          {project && (
+            <p className="text-[13px] text-slate-600 flex items-center gap-2 flex-wrap">
+              <ProjectTag project={project} /> {project.name}{project.place ? `, ${project.place}` : ''}
+            </p>
+          )}
+          <p className="text-[12px] text-slate-500">
+            Sedan {tool.since ? formatDate(tool.since) : '–'}
+            {tool.outSince && daysSince(tool.outSince, now) > 0 && <> · ute i {daysSince(tool.outSince, now)} dagar</>}
+            {home?.kind === 'bil' && <> · hör hemma i {home.name}</>}
+          </p>
+        </div>
+      )}
+      {tool.status === 'inne' && (
+        <p className="text-[13px] text-slate-600">
+          {whereText(tool, lk)}{tool.since ? `, sedan ${timeAgo(tool.since, now)}` : ''}.
+          {driver && <> {driver.name.split(' ')[0]} ansvarar för det som ligger i bilen.</>}
+        </p>
+      )}
+      {tool.status === 'service' && (
+        <p className="text-[13px] text-slate-600">På service sedan {tool.since ? formatDate(tool.since) : '–'}. Kan inte lämnas ut förrän den är tillbaka.</p>
+      )}
+      {tool.status === 'saknas' && (
+        <div className="rounded-xl bg-red-50 border border-red-100 p-3.5 text-[13px] text-red-800">
+          Saknas sedan {tool.since ? formatDate(tool.since) : '–'}.
+          {(holder || project) && <> Senast hos {holder?.name ?? 'okänd'}{project ? ` på ${project.code} ${project.name}` : ''}.</>}
+        </div>
+      )}
+
+      {tool.damageNote && (
+        <div className="rounded-xl bg-orange-50 border border-orange-200 p-3.5 text-[13px] text-orange-900 space-y-2">
+          <p className="flex items-start gap-2">
+            <TriangleAlert className="w-4 h-4 shrink-0 mt-0.5 text-orange-600" aria-hidden />
+            <span><b>Skada anmäld</b>{tool.damageAt ? ` ${timeAgo(tool.damageAt, now)}` : ''}: {tool.damageNote}</span>
+          </p>
+          {manage && (
+            <button onClick={() => open('atgardad')} className="text-[12.5px] font-semibold text-orange-800 underline underline-offset-2 cursor-pointer">
+              Markera som åtgärdad
+            </button>
+          )}
+        </div>
+      )}
+
+      {note && (
+        <p className="flex gap-2 rounded-xl bg-amber-50/70 border border-amber-100 px-3 py-2.5 text-[12.5px] text-slate-700">
+          <MessageSquareText className="w-4 h-4 shrink-0 text-amber-600" aria-hidden />
+          <span><b>Senaste anteckning</b> ({timeAgo(note.ts, now)}): {note.note}</span>
+        </p>
+      )}
+
+      <Flash>{flash}</Flash>
+
+      {action ? (
+        <ActionForm key={action} tool={tool} action={action} onDone={done} onCancel={() => setAction(null)} />
+      ) : (
+        <div className="flex flex-wrap gap-2 pt-1">
+          {tool.status !== 'service' && (
+            <ActionButton icon={PackageOpen} primary onClick={() => open('ut')}>
+              {tool.status === 'ute' ? 'Flytta till person eller projekt' : 'Lämna ut'}
+            </ActionButton>
+          )}
+          {(tool.status !== 'inne' || tool.locationId !== tool.homeLocationId) && (
+            <ActionButton icon={PackageCheck} onClick={() => open('retur')}>
+              {tool.status === 'service' ? 'Tillbaka från service' : 'Registrera retur'}
+            </ActionButton>
+          )}
+          {manage && <ActionButton icon={Car} onClick={() => open('flytt')}>Lägg i bil eller förråd</ActionButton>}
+          <ActionButton icon={TriangleAlert} onClick={() => open('skada')}>Rapportera skada</ActionButton>
+          {manage && tool.status !== 'service' && <ActionButton icon={Wrench} onClick={() => open('service')}>Skicka på service</ActionButton>}
+          {tool.status === 'ute' && <ActionButton icon={TriangleAlert} tone="red" onClick={() => open('saknas')}>Markera som saknad</ActionButton>}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Brand, model, serial number, purchase and home, plus the tool's own notes. */
+export function ToolDetails({ tool }: { tool: Tool }) {
+  const lk = useLookups();
+  const home = lk.location.get(tool.homeLocationId ?? '');
+  return (
+    <>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-[13px]">
+        <Detail label="Märke" value={tool.brand || '–'} />
+        <Detail label="Modell" value={tool.model || '–'} />
+        <Detail label="Serienummer" value={tool.serial || '–'} />
+        <Detail label="Inköpt" value={tool.purchaseDate ? formatDate(new Date(tool.purchaseDate).getTime()) : '–'} />
+        <Detail label="Inköpspris" value={tool.purchasePrice ? formatKr(tool.purchasePrice) : '–'} />
+        <Detail label="Hör hemma i" value={home?.name ?? '–'} />
+      </dl>
+      {tool.notes && <p className="mt-3 text-[12.5px] text-slate-600 whitespace-pre-line">{tool.notes}</p>}
+    </>
+  );
+}
+
+/** The tool's QR code and a link to print its label. */
+export function ToolQr({ tool }: { tool: Tool }) {
+  return (
+    <div className="flex items-center gap-4">
+      <div className="p-2 rounded-xl border border-slate-200 bg-white shrink-0">
+        <QRCodeSVG value={toolQrUrl(tool.id)} size={84} level="M" />
+      </div>
+      <div className="space-y-1.5 min-w-0">
+        <p className="text-[13px] font-semibold text-slate-900">QR-etikett {tool.number}</p>
+        <p className="text-[12px] text-slate-500 leading-snug">Skanna med mobilkameran för att ta ut, lämna över eller lämna tillbaka.</p>
+        <Link href={`/verktyg/etiketter?id=${tool.id}`} target="_blank" className="inline-flex items-center gap-1.5 text-[12px] font-medium text-blue-600 hover:text-blue-700">
+          <Printer className="w-3.5 h-3.5" aria-hidden /> Skriv ut etikett
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+/** How many of the latest events the drawer shows; the tool's own page has them all. */
+const DRAWER_EVENTS = 5;
+
+export function ToolDrawer({ toolId, onClose }: { toolId: string; onClose: () => void }) {
+  const tool = useVerktyg((s) => s.tools.find((t) => t.id === toolId));
+  const manage = useCanManage();
+  const { history } = useToolHistory(toolId);
+  const [editing, setEditing] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !editing && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose, editing]);
+
+  if (!tool) {
+    return (
+      <Shell onClose={onClose} title="Verktyget finns inte">
+        <p className="p-5 text-[13px] text-slate-500">Verktyget har tagits bort ur registret.</p>
+      </Shell>
+    );
+  }
+
+  const page = toolPageHref(tool.id);
+
+  return (
     <Shell onClose={onClose} title={tool.name} head={
       <>
         <ToolIcon category={tool.category} className="w-11 h-11" iconClass="w-5 h-5" />
         <div className="flex-1 min-w-0">
           <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider truncate">{tool.number}{tool.category ? ` · ${tool.category}` : ''}</p>
           <h2 className="text-[17px] font-bold text-slate-900 leading-snug">{tool.name}</h2>
+          <Link href={page} className="mt-0.5 inline-flex items-center gap-1 text-[12px] font-semibold text-blue-600 hover:text-blue-700">
+            Öppna verktygets sida <ArrowRight className="w-3.5 h-3.5" aria-hidden />
+          </Link>
         </div>
         {manage && (
           <button onClick={() => setEditing(true)} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer" aria-label="Redigera">
@@ -85,123 +234,30 @@ export function ToolDrawer({ toolId, onClose }: { toolId: string; onClose: () =>
       </>
     }>
       <div className="px-5 py-4 space-y-3">
-        <StatusBadge tool={tool} size="md" />
-
-        {tool.status === 'ute' && holder && (
-          <div className="rounded-xl border border-slate-200 p-3.5 space-y-2.5">
-            <div className="flex items-center gap-2.5">
-              <Avatar person={holder} size="w-9 h-9 text-[12px]" />
-              <div className="min-w-0 flex-1">
-                <p className="text-[14px] font-semibold text-slate-900">{holder.name}</p>
-                <p className="text-[12px] text-slate-500">{[holder.title, holder.phone].filter(Boolean).join(' · ')}</p>
-              </div>
-              {holder.phone && (
-                <a href={telHref(holder.phone)} className="w-9 h-9 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center" aria-label={`Ring ${holder.name}`}>
-                  <Phone className="w-4 h-4" />
-                </a>
-              )}
-            </div>
-            {project && (
-              <p className="text-[13px] text-slate-600 flex items-center gap-2 flex-wrap">
-                <ProjectTag project={project} /> {project.name}{project.place ? `, ${project.place}` : ''}
-              </p>
-            )}
-            <p className="text-[12px] text-slate-500">
-              Sedan {tool.since ? timeAgo(tool.since, now) : '–'}
-              {tool.outSince && daysSince(tool.outSince, now) > 0 && <> · ute i {daysSince(tool.outSince, now)} dagar</>}
-              {home?.kind === 'bil' && <> · hör hemma i {home.name}</>}
-            </p>
-          </div>
-        )}
-        {tool.status === 'inne' && (
-          <p className="text-[13px] text-slate-600">
-            {whereText(tool, lk)}{tool.since ? `, sedan ${timeAgo(tool.since, now)}` : ''}.
-            {driver && <> {driver.name.split(' ')[0]} ansvarar för det som ligger i bilen.</>}
-          </p>
-        )}
-        {tool.status === 'service' && (
-          <p className="text-[13px] text-slate-600">På service sedan {tool.since ? formatDate(tool.since) : '–'}. Kan inte lämnas ut förrän den är tillbaka.</p>
-        )}
-        {tool.status === 'saknas' && (
-          <div className="rounded-xl bg-red-50 border border-red-100 p-3.5 text-[13px] text-red-800">
-            Saknas sedan {tool.since ? formatDate(tool.since) : '–'}.
-            {(holder || project) && <> Senast hos {holder?.name ?? 'okänd'}{project ? ` på ${project.code} ${project.name}` : ''}.</>}
-          </div>
-        )}
-
-        {tool.damageNote && (
-          <div className="rounded-xl bg-orange-50 border border-orange-200 p-3.5 text-[13px] text-orange-900 space-y-2">
-            <p className="flex items-start gap-2">
-              <TriangleAlert className="w-4 h-4 shrink-0 mt-0.5 text-orange-600" aria-hidden />
-              <span><b>Skada anmäld</b>{tool.damageAt ? ` ${timeAgo(tool.damageAt, now)}` : ''}: {tool.damageNote}</span>
-            </p>
-            {manage && (
-              <button onClick={() => open('atgardad')} className="text-[12.5px] font-semibold text-orange-800 underline underline-offset-2 cursor-pointer">
-                Markera som åtgärdad
-              </button>
-            )}
-          </div>
-        )}
-
-        {note && (
-          <p className="flex gap-2 rounded-xl bg-amber-50/70 border border-amber-100 px-3 py-2.5 text-[12.5px] text-slate-700">
-            <MessageSquareText className="w-4 h-4 shrink-0 text-amber-600" aria-hidden />
-            <span><b>Senaste anteckning</b> ({timeAgo(note.ts, now)}): {note.note}</span>
-          </p>
-        )}
-
-        <Flash>{flash}</Flash>
-
-        {action ? (
-          <ActionForm key={action} tool={tool} action={action} onDone={done} onCancel={() => setAction(null)} />
-        ) : (
-          <div className="flex flex-wrap gap-2 pt-1">
-            {tool.status !== 'service' && (
-              <ActionButton icon={PackageOpen} primary onClick={() => open('ut')}>
-                {tool.status === 'ute' ? 'Flytta till person eller projekt' : 'Lämna ut'}
-              </ActionButton>
-            )}
-            {(tool.status !== 'inne' || tool.locationId !== tool.homeLocationId) && (
-              <ActionButton icon={PackageCheck} onClick={() => open('retur')}>
-                {tool.status === 'service' ? 'Tillbaka från service' : 'Registrera retur'}
-              </ActionButton>
-            )}
-            {manage && <ActionButton icon={Car} onClick={() => open('flytt')}>Lägg i bil eller förråd</ActionButton>}
-            <ActionButton icon={TriangleAlert} onClick={() => open('skada')}>Rapportera skada</ActionButton>
-            {manage && tool.status !== 'service' && <ActionButton icon={Wrench} onClick={() => open('service')}>Skicka på service</ActionButton>}
-            {tool.status === 'ute' && <ActionButton icon={TriangleAlert} tone="red" onClick={() => open('saknas')}>Markera som saknad</ActionButton>}
-          </div>
-        )}
+        <ToolNow tool={tool} history={history} />
       </div>
 
       <div className="px-5 py-4 border-t border-slate-100">
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-[13px]">
-          <Detail label="Märke" value={tool.brand || '–'} />
-          <Detail label="Modell" value={tool.model || '–'} />
-          <Detail label="Serienummer" value={tool.serial || '–'} />
-          <Detail label="Inköpt" value={tool.purchaseDate ? formatDate(new Date(tool.purchaseDate).getTime()) : '–'} />
-          <Detail label="Inköpspris" value={tool.purchasePrice ? formatKr(tool.purchasePrice) : '–'} />
-          <Detail label="Hör hemma i" value={home?.name ?? '–'} />
-        </dl>
-        {tool.notes && <p className="mt-3 text-[12.5px] text-slate-600 whitespace-pre-line">{tool.notes}</p>}
+        <ToolDetails tool={tool} />
       </div>
 
-      <div className="px-5 py-4 border-t border-slate-100 flex items-center gap-4">
-        <div className="p-2 rounded-xl border border-slate-200 bg-white">
-          <QRCodeSVG value={toolQrUrl(tool.id)} size={84} level="M" />
+      <div className="px-5 py-4 border-t border-slate-100">
+        <ToolQr tool={tool} />
+      </div>
+
+      <div className="px-5 py-4 border-t border-slate-100">
+        <div className="flex items-baseline justify-between gap-3 mb-3">
+          <h3 className="text-[13px] font-semibold text-slate-900">Senaste händelserna</h3>
+          {history.length > 0 && (
+            <Link href={page} className="text-[12px] font-semibold text-blue-600 hover:text-blue-700">Visa all historik</Link>
+          )}
         </div>
-        <div className="space-y-1.5 min-w-0">
-          <p className="text-[13px] font-semibold text-slate-900">QR-etikett {tool.number}</p>
-          <p className="text-[12px] text-slate-500 leading-snug">Skanna med mobilkameran för att ta ut, lämna över eller lämna tillbaka.</p>
-          <Link href={`/verktyg/etiketter?id=${tool.id}`} target="_blank" className="inline-flex items-center gap-1.5 text-[12px] font-medium text-blue-600 hover:text-blue-700">
-            <Printer className="w-3.5 h-3.5" aria-hidden /> Skriv ut etikett
+        <ToolHistory events={history.slice(0, DRAWER_EVENTS)} />
+        {history.length > DRAWER_EVENTS && (
+          <Link href={page} className="mt-4 flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50">
+            Visa alla {history.length} händelser <ArrowRight className="w-3.5 h-3.5" aria-hidden />
           </Link>
-        </div>
-      </div>
-
-      <div className="px-5 py-4 border-t border-slate-100">
-        <h3 className="text-[13px] font-semibold text-slate-900 mb-3">Historik</h3>
-        <ToolHistory events={history} />
+        )}
       </div>
 
       {editing && <ToolForm tool={tool} onClose={() => setEditing(false)} />}
