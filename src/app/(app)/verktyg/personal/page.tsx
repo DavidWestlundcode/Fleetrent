@@ -1,10 +1,11 @@
 'use client';
 
-import { Suspense, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Car, ChevronLeft, KeyRound, Link2, Mail, Pencil, Plus, Search, UserRound } from 'lucide-react';
+import { Car, ChevronLeft, KeyRound, Link2, Loader2, Mail, Pencil, Plus, Search, Trash2, UserRound } from 'lucide-react';
 import Header from '@/components/layout/Header';
 import { useCanManage, useVerktyg } from '@/lib/verktyg/store';
+import type { PersonUsage } from '@/lib/verktyg/store';
 import { formatQty, telHref } from '@/lib/verktyg/format';
 import type { Person } from '@/lib/verktyg/types';
 import {
@@ -163,7 +164,13 @@ function Personal() {
           )}
         </div>
       </main>
-      {editing && <PersonForm person={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
+      {editing && (
+        <PersonForm
+          person={editing === 'new' ? undefined : editing}
+          onClose={() => setEditing(null)}
+          onDeleted={() => { setEditing(null); router.push('/verktyg/personal'); }}
+        />
+      )}
       {toolId && <ToolDrawer toolId={toolId} onClose={() => setToolId(null)} />}
     </>
   );
@@ -304,8 +311,9 @@ function RoleSelect({ value, onChange, disabled }: { value: string; onChange: (v
   );
 }
 
-function PersonForm({ person, onClose }: { person?: Person; onClose: () => void }) {
+function PersonForm({ person, onClose, onDeleted }: { person?: Person; onClose: () => void; onDeleted: () => void }) {
   const { savePerson, people, tools, locations } = useVerktyg();
+  const [removing, setRemoving] = useState(false);
   const isAdmin = useIsAdmin();
   const [name, setName] = useState(person?.name ?? '');
   const [title, setTitle] = useState(person?.title ?? '');
@@ -349,6 +357,10 @@ function PersonForm({ person, onClose }: { person?: Person; onClose: () => void 
     setBusy(false);
     onClose();
   };
+
+  if (removing && person) {
+    return <RemovePerson person={person} holding={holding} drives={drives.length} onBack={() => setRemoving(false)} onClose={onClose} onDeleted={onDeleted} />;
+  }
 
   if (done) {
     return (
@@ -399,6 +411,11 @@ function PersonForm({ person, onClose }: { person?: Person; onClose: () => void 
             {busy ? 'Sparar…' : person ? 'Spara' : wantsLogin ? 'Lägg till och skicka mejl' : 'Lägg till'}
           </PrimaryButton>
           <GhostButton type="button" onClick={onClose}>Avbryt</GhostButton>
+          {person && (
+            <button type="button" onClick={() => setRemoving(true)} disabled={busy} className="ml-auto flex items-center gap-1.5 px-3 py-2 rounded-lg text-[13px] font-medium text-red-600 hover:bg-red-50 disabled:opacity-60 cursor-pointer">
+              <Trash2 className="w-4 h-4" /> Ta bort
+            </button>
+          )}
         </div>
       </form>
       {person && person.active && (
@@ -408,6 +425,98 @@ function PersonForm({ person, onClose }: { person?: Person; onClose: () => void 
           )}
         </div>
       )}
+    </Modal>
+  );
+}
+
+/**
+ * Delete a person who has never been used. A person with history or a login is
+ * deactivated instead, so no name disappears from the history.
+ */
+function RemovePerson({ person, holding, drives, onBack, onClose, onDeleted }: {
+  person: Person; holding: number; drives: number; onBack: () => void; onClose: () => void; onDeleted: () => void;
+}) {
+  const { personUsage, deletePerson, savePerson } = useVerktyg();
+  const [usage, setUsage] = useState<PersonUsage | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const first = person.name.split(' ')[0];
+  const hasLogin = !!person.userId;
+  const used = !!usage && (usage.events > 0 || usage.movements > 0 || usage.tools > 0 || usage.cars > 0);
+  const blocked = hasLogin || used;
+  const canDeactivate = person.active && holding === 0 && drives === 0;
+
+  useEffect(() => {
+    if (hasLogin) return;
+    let live = true;
+    personUsage(person.id).then((res) => {
+      if (!live) return;
+      if (res.ok) setUsage(res.data);
+      else setError(res.error);
+    });
+    return () => { live = false; };
+  }, [person.id, hasLogin, personUsage]);
+
+  const close = () => { if (!busy) onClose(); };
+
+  const remove = async () => {
+    setBusy(true); setError('');
+    const res = await deletePerson(person.id);
+    setBusy(false);
+    if (!res.ok) { setError(res.error); return; }
+    onDeleted();
+  };
+
+  const deactivate = async () => {
+    setBusy(true); setError('');
+    const res = await savePerson({ id: person.id, active: false });
+    setBusy(false);
+    if (!res.ok) { setError(res.error); return; }
+    onClose();
+  };
+
+  const instead = !person.active
+    ? `${first} är redan inaktiverad och syns inte vid uttag. Historiken finns kvar.`
+    : holding > 0
+      ? `${first} har ${holding} verktyg ute. Lämna tillbaka eller lämna över dem först, sedan kan du inaktivera.`
+      : drives > 0
+        ? `${first} kör en servicebil. Byt förare på bilen först, sedan kan du inaktivera.`
+        : 'Inaktivera i stället. Då syns personen inte längre vid uttag, men historiken finns kvar.';
+
+  return (
+    <Modal title={`Ta bort ${person.name}?`} onClose={close}>
+      <div className="space-y-4 text-[13.5px] text-slate-600">
+        {hasLogin ? (
+          <p>{person.name} har en inloggning och kan inte tas bort här. Ska kontot tas bort helt, kontakta FleetOS.</p>
+        ) : !usage && !error ? (
+          <p className="flex items-center gap-2 text-slate-500"><Loader2 className="w-4 h-4 animate-spin" /> Kontrollerar om {first} har använts i registret…</p>
+        ) : usage && !used ? (
+          <p>{person.name} har aldrig använts i registret och tas bort helt. Det går inte att ångra.</p>
+        ) : usage ? (
+          <p>
+            {person.name} kan inte tas bort, eftersom {first} finns med i registret:{' '}
+            {[
+              usage.events ? `${usage.events} ${usage.events === 1 ? 'händelse' : 'händelser'}` : '',
+              usage.movements ? `${usage.movements} uttag av förbrukning` : '',
+              usage.tools ? `står på ${usage.tools} verktyg` : '',
+              usage.cars ? `förare för ${usage.cars} ${usage.cars === 1 ? 'servicebil' : 'servicebilar'}` : '',
+            ].filter(Boolean).join(', ')}.
+          </p>
+        ) : null}
+        {blocked && <p>{instead}</p>}
+        <ErrorText>{error}</ErrorText>
+        <div className="flex gap-2">
+          {usage && !blocked && (
+            <button type="button" onClick={remove} disabled={busy} className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-red-600 text-white text-[13px] font-semibold hover:bg-red-700 disabled:opacity-60 cursor-pointer">
+              {busy && <Loader2 className="w-4 h-4 animate-spin" />} Ta bort personen
+            </button>
+          )}
+          {blocked && canDeactivate && (
+            <PrimaryButton type="button" onClick={deactivate} disabled={busy}>{busy ? 'Sparar…' : 'Inaktivera i stället'}</PrimaryButton>
+          )}
+          <GhostButton type="button" onClick={onBack} disabled={busy}>Tillbaka</GhostButton>
+        </div>
+      </div>
     </Modal>
   );
 }

@@ -28,6 +28,7 @@ export interface RegisterInput {
 }
 
 export interface ProjectUsage { events: number; movements: number; tools: number }
+export interface PersonUsage { events: number; movements: number; tools: number; cars: number }
 
 export type Result<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -65,6 +66,10 @@ interface VerktygState {
   importTools: (rows: Omit<Tool, 'id' | 'status' | 'locationId' | 'holderId' | 'projectId' | 'since' | 'outSince' | 'damageNote' | 'damageAt' | 'createdAt'>[]) => Promise<Result<number>>;
   archiveTool: (id: string) => Promise<Result>;
   savePerson: (p: Partial<Person> & { id?: string }) => Promise<Result<Person>>;
+  /** How much a person has been used: events, consumable withdrawals, tools held and cars driven. */
+  personUsage: (id: string) => Promise<Result<PersonUsage>>;
+  /** Deletes a person without a login who has never been used. One with history is deactivated instead. */
+  deletePerson: (id: string) => Promise<Result>;
   saveProject: (p: Partial<Project> & { id?: string }) => Promise<Result<Project>>;
   /** How much a project has been used: events, consumable withdrawals and tools pointing at it. */
   projectUsage: (id: string) => Promise<Result<ProjectUsage>>;
@@ -368,6 +373,43 @@ export const useVerktyg = create<VerktygState>()((set, get) => ({
     const saved = toPerson(data);
     set((s) => ({ people: upsert(s.people, saved) }));
     return { ok: true, data: saved };
+  },
+
+  personUsage: async (id) => {
+    // Counted in the database, not from the loaded lists: those only hold the latest events.
+    const head = { count: 'exact' as const, head: true };
+    const [events, movements, tools, cars] = await Promise.all([
+      sb().from('tool_events').select('id', head).or(`person_id.eq.${id},from_person_id.eq.${id},by_person_id.eq.${id}`),
+      sb().from('consumable_movements').select('id', head).eq('person_id', id),
+      sb().from('tools').select('id', head).eq('holder_id', id),
+      sb().from('tool_locations').select('id', head).eq('driver_id', id),
+    ]);
+    const error = events.error ?? movements.error ?? tools.error ?? cars.error;
+    if (error) return { ok: false, error: friendly(error) };
+    return { ok: true, data: { events: events.count ?? 0, movements: movements.count ?? 0, tools: tools.count ?? 0, cars: cars.count ?? 0 } };
+  },
+
+  deletePerson: async (id) => {
+    // Deleting a used person would strip their name from the history (the references are set
+    // to null), and a person with a login would leave the account without a person. So only
+    // an unused person without a login goes. Checked again here, right before the delete.
+    const { data: row, error: readErr } = await sb().from('tool_people').select('user_id').eq('id', id).maybeSingle();
+    if (readErr) return { ok: false, error: friendly(readErr) };
+    if (!row) {
+      set((s) => ({ people: s.people.filter((p) => p.id !== id) }));
+      return { ok: true, data: undefined };
+    }
+    if (row.user_id) return { ok: false, error: 'Personen har en inloggning och kan inte tas bort. Inaktivera i stället.' };
+    const usage = await get().personUsage(id);
+    if (!usage.ok) return usage;
+    if (usage.data.events || usage.data.movements || usage.data.tools || usage.data.cars) {
+      return { ok: false, error: 'Personen har historik och kan inte tas bort. Inaktivera i stället, så finns historiken kvar.' };
+    }
+    const { data, error } = await sb().from('tool_people').delete().eq('id', id).select('id');
+    if (error) return { ok: false, error: friendly(error) };
+    if (!data?.length) return { ok: false, error: 'Du har inte behörighet att ta bort personen.' };
+    set((s) => ({ people: s.people.filter((p) => p.id !== id) }));
+    return { ok: true, data: undefined };
   },
 
   saveProject: async (p) => {
