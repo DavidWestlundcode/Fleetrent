@@ -520,7 +520,7 @@ export default function MachineDetailPage() {
             <ConfirmDialog
               open={showDeleteConfirm}
               title="Ta bort maskin"
-              message={`Är du säker på att du vill ta bort ${machine.name}? Åtgärden kan inte ångras.`}
+              message={`Är du säker på att du vill ta bort ${machine.name}? Åtgärden kan inte ångras.\n\nQR-lappen på maskinen slutar fungera. Läggs maskinen upp igen får den en ny kod och behöver en ny lapp.\n\nSka maskinen bara sluta hyras ut? Sätt status Utfasad i stället, så fungerar lappen och historiken finns kvar.`}
               onConfirm={handleDelete}
               onCancel={() => setShowDeleteConfirm(false)}
             />

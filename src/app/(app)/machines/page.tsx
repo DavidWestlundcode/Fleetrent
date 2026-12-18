@@ -856,7 +856,7 @@ function MachinesPageInner() {
       <ConfirmDialog
         open={bulkDeleteConfirm}
         title="Ta bort maskiner"
-        message={`Är du säker på att du vill ta bort ${selected.size} maskin${selected.size !== 1 ? 'er' : ''}? Åtgärden kan inte ångras.`}
+        message={`Är du säker på att du vill ta bort ${selected.size} maskin${selected.size !== 1 ? 'er' : ''}? Åtgärden kan inte ångras.\n\nQR-lappar på ${selected.size !== 1 ? 'maskinerna' : 'maskinen'} slutar fungera. Läggs en maskin upp igen får den en ny kod och behöver en ny lapp.\n\nSka ${selected.size !== 1 ? 'maskinerna' : 'maskinen'} bara sluta hyras ut? Sätt status Utfasad i stället.`}
         onConfirm={bulkDelete}
         onCancel={() => setBulkDeleteConfirm(false)}
       />

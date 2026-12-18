@@ -102,6 +102,8 @@ export const LIMITS = {
   userAdmin: (userId: string) => rateLimit(`userAdmin:${userId}`, 10, 60_000),
   // Switch active organization — 15 per minute per user
   switchOrg: (userId: string) => rateLimit(`switchOrg:${userId}`, 15, 60_000),
+  // Explaining a QR scan that found no machine — 30 per minute per user
+  machineLookup: (userId: string) => rateLimit(`machineLookup:${userId}`, 30, 60_000),
   // Sync operations — 5 per 5 minutes per user
   sync: (userId: string) => rateLimit(`sync:${userId}`, 5, 300_000),
   // Generic authenticated mutation — 60 per minute per user

@@ -8,6 +8,8 @@ import { useStore } from '@/store';
 import { MachineStatusBadge, OrderStatusBadge } from '@/components/ui/StatusBadge';
 import { formatDate, daysUntil } from '@/lib/utils';
 import { checkOrgFreshness } from '@/lib/org-freshness';
+import { machineQrUrl } from '@/lib/machine-qr';
+import MachineNotFound from '@/components/qr/MachineNotFound';
 
 const QRCodeSVG = dynamic(() => import('qrcode.react').then((m) => m.QRCodeSVG), { ssr: false });
 
@@ -23,17 +25,7 @@ export default function QRPage() {
 
   if (!initialized) return null;
 
-  if (!machine) {
-    return (
-      <div className="min-h-screen bg-slate-900 flex items-center justify-center">
-        <div className="text-center text-white">
-          <AlertTriangle className="w-12 h-12 text-red-400 mx-auto mb-3" />
-          <p className="text-lg font-medium">Maskin hittades inte</p>
-          <p className="text-slate-400 text-sm mt-1">QR-koden är ogiltig eller felaktig</p>
-        </div>
-      </div>
-    );
-  }
+  if (!machine) return <MachineNotFound key={id} id={id} />;
 
   const activeOrder = orders.find(
     (o) => o.machineId === machine.id && (o.status === 'aktiv' || o.status === 'reserverad')
@@ -42,7 +34,7 @@ export default function QRPage() {
   const isOverdue = activeOrder && !!activeOrder.plannedReturnDate && new Date(activeOrder.plannedReturnDate) < new Date();
   const daysLeft = activeOrder?.plannedReturnDate ? daysUntil(activeOrder.plannedReturnDate) : null;
 
-  const qrUrl = typeof window !== 'undefined' ? window.location.href : '';
+  const qrUrl = machineQrUrl(machine.id);
 
   return (
     <div className="min-h-screen bg-slate-900 flex flex-col">
