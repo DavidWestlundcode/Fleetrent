@@ -21,11 +21,18 @@ export async function POST(_request: NextRequest) {
     const admin = createAdminClient();
 
     // Check if profile + org already exists
-    const { data: profile } = await admin
+    const { data: profile, error: profileReadError } = await admin
       .from('profiles')
       .select('organization_id')
       .eq('id', user.id)
       .single();
+
+    // Only "no such row" means the profile is missing. Any other error means we don't know, and
+    // carrying on would move an existing user into a new, empty organization.
+    if (profileReadError && profileReadError.code !== 'PGRST116') {
+      console.error('Failed to read profile:', profileReadError);
+      return NextResponse.json({ error: 'Could not read profile' }, { status: 503 });
+    }
 
     if (profile?.organization_id) {
       await admin.from('organization_members')

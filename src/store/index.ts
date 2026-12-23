@@ -1,7 +1,9 @@
 'use client';
 import { create } from 'zustand';
 import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/client';
+import { isConnectionFailure } from '@/lib/supabase/resilient-fetch';
 import type {
   Machine, Customer, Order, PriceTemplate, ServiceRecord, Article,
   MachineCategory, MachineStatus, FuelType, OrderStatus, ReturnCondition,
@@ -469,6 +471,12 @@ function sb() {
   return _client;
 }
 
+// Throws when a table could not be read, so a lost connection is never shown as an empty fleet.
+function assertAnswered(...results: { error: { message: string } | null; status: number }[]) {
+  const failed = results.find(isConnectionFailure);
+  if (failed) throw new Error(failed.error?.message || 'No answer from the database');
+}
+
 // Shared by initialize() and refreshData() — the full set of per-org entity tables the store
 // holds. Kept as one function so a plain in-app page navigation (which doesn't refetch on its
 // own — the store persists across client-side route changes) can cheaply pull fresh data as a
@@ -482,6 +490,7 @@ async function fetchOrgEntities(orgId: string) {
     sb().from('articles').select('*').eq('organization_id', orgId).limit(500),
     sb().from('service_records').select('*').eq('organization_id', orgId).limit(5000).order('created_at', { ascending: false }),
   ]);
+  assertAnswered(machinesRes, customersRes, ordersRes, templatesRes, articlesRes, serviceRes);
   return {
     machines: (machinesRes.data ?? []).map((r) => fromDbMachine(r as DbRow)),
     customers: (customersRes.data ?? []).map((r) => fromDbCustomer(r as DbRow)),
@@ -525,6 +534,8 @@ interface AppStore {
   maxUsers: number;
   loading: boolean;
   initialized: boolean;
+  /** The first load failed: nothing is known about the organization's data yet. */
+  loadError: boolean;
   refreshing: boolean;
 
   initialize: () => Promise<void>;
@@ -630,6 +641,7 @@ const EMPTY_STATE = {
   maxUsers: 5,
   loading: false,
   initialized: false,
+  loadError: false,
   refreshing: false,
 };
 
@@ -641,34 +653,40 @@ export const useStore = create<AppStore>()((set, get) => ({
   initialize: async () => {
     const { initialized, loading } = get();
     if (initialized || loading) return;
-    set({ loading: true });
+    set({ loading: true, loadError: false });
 
     try {
-      const { data: { user } } = await sb().auth.getUser();
+      const { data: { user }, error: userError } = await sb().auth.getUser();
       if (!user) {
+        if (isAuthRetryableFetchError(userError)) throw userError;
         set({ loading: false, initialized: true });
         return;
       }
 
-      const { data: profile } = await sb()
+      const profileRes = await sb()
         .from('profiles')
         .select('organization_id')
         .eq('id', user.id)
         .single();
+      assertAnswered(profileRes);
+      const profile = profileRes.data;
 
       let orgId: string | null = profile?.organization_id as string ?? null;
 
       if (!orgId) {
         // Profile missing or has no org — auto-create via server route
+        let unanswered = false;
         try {
           const res = await fetch('/api/ensure-org', { method: 'POST' });
           if (res.ok) {
             const data = await res.json();
             orgId = data.organization_id ?? null;
           }
+          unanswered = res.status === 503;
         } catch {
           // Schema not yet applied — swallow and show empty state
         }
+        if (unanswered) throw new Error('Could not check the profile');
       }
 
       if (!orgId) {
@@ -696,6 +714,8 @@ export const useStore = create<AppStore>()((set, get) => ({
         sb().from('organizations').select('plan, max_machines, max_users').eq('id', orgId).single(),
       ]);
 
+      assertAnswered(orgRes);
+
       const members = memberRows.map((r) => ({
         id: r.id as string,
         fullName: (r.full_name as string) || 'Okänd användare',
@@ -719,7 +739,7 @@ export const useStore = create<AppStore>()((set, get) => ({
       subscribeRealtime(orgId);
     } catch (e) {
       console.error('Store initialization failed:', e);
-      set({ loading: false, initialized: true });
+      set({ loading: false, loadError: true });
     }
   },
 
