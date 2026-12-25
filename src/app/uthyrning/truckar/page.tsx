@@ -96,6 +96,9 @@ export default function TruckarPage() {
       <p className="mb-10">
         WTS Machinery Solutions är en totalleverantör inom materialhantering och använder FleetOS för sin truckuthyrning, med avtalshyra, Fortnox och Serviceprotokoll. <Link href="/kunder/wts-machinery-solutions">Läs hur WTS använder FleetOS</Link>.
       </p>
+      <p className="mb-10">
+        Behöver era förare också truckkort? <Link href="/truckutbildning">Se priser för truckutbildning i Mälardalen</Link>.
+      </p>
 
       <h2>Vanliga frågor om uthyrningssystem för truckar</h2>
       <FaqList faqs={faqs} />

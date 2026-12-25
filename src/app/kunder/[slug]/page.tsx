@@ -67,13 +67,19 @@ export default async function KundCasePage({ params }: { params: Promise<{ slug:
 
           {/* Body */}
           <div className="space-y-10 mb-14">
-            {c.sections.map(({ heading, paragraphs }) => (
+            {c.sections.map(({ heading, paragraphs, link }) => (
               <section key={heading}>
                 <h2 className="text-[22px] font-bold text-slate-900 tracking-tight mb-3">{heading}</h2>
                 <div className="space-y-4">
                   {paragraphs.map((p, i) => (
                     <p key={i} className="text-[15px] text-slate-600 leading-relaxed">{p}</p>
                   ))}
+                  {link && (
+                    <p className="text-[15px] text-slate-600 leading-relaxed">
+                      {link.text}{' '}
+                      <Link href={link.href} className="font-medium text-blue-600 underline decoration-blue-200 underline-offset-2 hover:decoration-current">{link.label}</Link>.
+                    </p>
+                  )}
                 </div>
               </section>
             ))}

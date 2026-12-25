@@ -3,10 +3,12 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
 import { Resend } from 'resend';
 import { formatLeadSource } from '@/lib/attribution';
+import { LEAD_FROM, LEAD_RECIPIENTS } from '@/lib/leads';
+import { TRAINING_LEAD_TYPE } from '@/lib/truck-training/request';
+import { receiveTrainingLead } from './training';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^[+\d\s\-()]{6,20}$/;
-const LEAD_RECIPIENTS = ['david@fleetos.se', 'elias@fleetos.se'];
 
 export async function POST(request: NextRequest) {
   // Rate limit: 5 submissions per 10 minutes per IP
@@ -18,6 +20,9 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json().catch(() => null);
     if (!body) return NextResponse.json({ error: 'Ogiltig förfrågan' }, { status: 400 });
+
+    // Quote requests for truck training (/truckutbildning) have their own fields.
+    if (body.type === TRAINING_LEAD_TYPE) return await receiveTrainingLead(body);
 
     const { name, company, email, phone, machines, message, interest, product, source } = body;
     const wantsTrial = interest === 'testperiod';
@@ -64,7 +69,7 @@ export async function POST(request: NextRequest) {
     if (apiKey) {
       const resend = new Resend(apiKey);
       const { error: emailError } = await resend.emails.send({
-        from: 'FleetOS Leads <leads@fleetos.se>',
+        from: LEAD_FROM,
         to: LEAD_RECIPIENTS,
         replyTo: sanitized.email,
         subject: `Ny lead${wantsTools ? ' (verktyg)' : ''}${wantsTrial ? ' (testperiod)' : ''}: ${sanitized.company} (${sanitized.name})`,

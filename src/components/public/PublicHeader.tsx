@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ArrowRight } from 'lucide-react';
 import { Logo } from '@/components/ui/Logo';
+import PageLink from '@/components/public/PageLink';
 import PublicMobileNav from '@/components/public/PublicMobileNav';
 
 const NAV_ITEMS = [
@@ -14,8 +15,11 @@ const NAV_ITEMS = [
   { label: 'Kunder', href: '/kunder' },
 ];
 
-// Floating, single-line bar. The same component is used on every public page.
-export default function PublicHeader() {
+const DEFAULT_CTA = { label: 'Boka demo', href: '/kom-igang', className: '' };
+
+// Floating, single-line bar. The same component is used on every public page. A page that sells
+// something else than the software passes its own `cta` (see /truckutbildning).
+export default function PublicHeader({ cta = DEFAULT_CTA }: { cta?: { label: string; href: string; className?: string } }) {
   const pathname = usePathname();
   const isActive = (href: string) => !href.startsWith('/#') && (pathname === href || pathname.startsWith(href + '/'));
 
@@ -49,15 +53,15 @@ export default function PublicHeader() {
           <Link href="/login" className="hidden sm:inline-block text-[13.5px] font-medium text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-lg transition-colors">
             Logga in
           </Link>
-          <Link
-            href="/kom-igang"
-            className="group inline-flex items-center gap-2 pl-4 pr-1.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-[13.5px] font-semibold rounded-xl transition-[background-color,transform] duration-150 ease-out-strong active:scale-[0.97]"
+          <PageLink
+            href={cta.href}
+            className={`group inline-flex items-center gap-2 pl-4 pr-1.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-[13.5px] font-semibold rounded-xl transition-[background-color,transform] duration-150 ease-out-strong active:scale-[0.97] ${cta.className ?? ''}`}
           >
-            Boka demo
+            {cta.label}
             <span className="flex items-center justify-center w-6 h-6 rounded-lg bg-white/10 transition-transform duration-200 ease-out-strong group-hover:translate-x-0.5">
               <ArrowRight className="w-3.5 h-3.5" strokeWidth={2} />
             </span>
-          </Link>
+          </PageLink>
         </div>
       </div>
     </header>

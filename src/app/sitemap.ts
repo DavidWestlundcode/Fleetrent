@@ -11,12 +11,13 @@ const PAGES: { path: string; lastModified: string }[] = [
   { path: '/', lastModified: '2026-12-15' },
   { path: '/funktioner', lastModified: '2026-12-15' },
   { path: '/uthyrning', lastModified: '2026-12-15' },
-  { path: '/uthyrning/truckar', lastModified: '2026-10-07' },
+  { path: '/uthyrning/truckar', lastModified: '2026-12-25' },
   { path: '/uthyrning/byggmaskiner', lastModified: '2026-12-15' },
   { path: '/uthyrning/liftar', lastModified: '2026-10-07' },
   { path: '/verktygshantering', lastModified: '2026-12-15' },
   { path: '/mallar/inventarielista-verktyg', lastModified: '2026-12-15' },
   { path: '/skraddarsydd-dashboard', lastModified: '2026-12-15' },
+  { path: '/truckutbildning', lastModified: '2026-12-25' },
   { path: '/integrationer', lastModified: '2026-12-15' },
   { path: '/integrationer/fortnox', lastModified: '2026-10-07' },
   { path: '/integrationer/serviceprotokoll', lastModified: '2026-10-07' },
@@ -32,7 +33,7 @@ const PAGES: { path: string; lastModified: string }[] = [
   { path: '/press', lastModified: '2026-12-15' },
   { path: '/karriar', lastModified: '2026-12-11' },
   { path: '/villkor', lastModified: '2026-09-15' },
-  { path: '/integritetspolicy', lastModified: '2026-12-15' },
+  { path: '/integritetspolicy', lastModified: '2026-12-25' },
   { path: '/gdpr', lastModified: '2026-12-15' },
 ];
 

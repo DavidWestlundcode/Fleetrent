@@ -6,7 +6,8 @@ export interface CustomerCase {
   /** Used as the meta description and the intro under the H1. */
   summary: string;
   highlights: string[];
-  sections: { heading: string; paragraphs: string[] }[];
+  /** `link` is shown last in the section, as its own sentence after `text`. */
+  sections: { heading: string; paragraphs: string[]; link?: { text: string; label: string; href: string } }[];
   related: { href: string; title: string; desc: string }[];
   /** Date the case text last changed — used as lastmod in the sitemap. */
   lastModified: string;
@@ -32,6 +33,11 @@ export const CUSTOMER_CASES: CustomerCase[] = [
         paragraphs: [
           'WTS Machinery Solutions är en totalleverantör inom materialhantering. Uthyrningen omfattar både kortare hyror och långtidskontrakt, med kunder som ofta har flera anläggningar.',
         ],
+        link: {
+          text: 'WTS Academy, som är en del av WTS, utbildar också truckförare.',
+          label: 'Se priser för truckutbildning i Mälardalen',
+          href: '/truckutbildning',
+        },
       },
       {
         heading: 'Så används FleetOS',
@@ -65,6 +71,6 @@ export const CUSTOMER_CASES: CustomerCase[] = [
       { href: '/integrationer/serviceprotokoll', title: 'Serviceprotokoll-integration', desc: 'Vad som hämtas och hur ofta' },
       { href: '/funktioner', title: 'Alla funktioner', desc: 'Från maskinregister till lönsamhet per maskin' },
     ],
-    lastModified: '2026-10-07',
+    lastModified: '2026-12-25',
   },
 ];

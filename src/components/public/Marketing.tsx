@@ -1,7 +1,7 @@
-import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowRight, Check } from 'lucide-react';
 import { Logo } from '@/components/ui/Logo';
+import PageLink from '@/components/public/PageLink';
 
 /*
  * Building blocks shared by the landing page and the larger marketing pages (/funktioner).
@@ -44,9 +44,12 @@ export function Screenshot({
   );
 }
 
-export function PrimaryCta({ href = '/kom-igang', children }: { href?: string; children: React.ReactNode }) {
+type LinkProps = Omit<React.ComponentProps<'a'>, 'href' | 'className'>;
+
+export function PrimaryCta({ href = '/kom-igang', children, ...rest }: LinkProps & { href?: string }) {
   return (
-    <Link
+    <PageLink
+      {...rest}
       href={href}
       className="group inline-flex items-center gap-3 pl-5 pr-2 py-2 rounded-xl text-[15px] font-semibold bg-blue-600 text-white hover:bg-blue-700 transition-[background-color,transform] duration-150 ease-out-strong active:scale-[0.97]"
     >
@@ -54,16 +57,16 @@ export function PrimaryCta({ href = '/kom-igang', children }: { href?: string; c
       <span className="flex items-center justify-center w-8 h-8 rounded-lg bg-white/15 transition-transform duration-200 ease-out-strong group-hover:translate-x-0.5">
         <ArrowRight className="w-4 h-4" strokeWidth={2} />
       </span>
-    </Link>
+    </PageLink>
   );
 }
 
-export function TextLink({ href, children, className = '', dark = false }: { href: string; children: React.ReactNode; className?: string; dark?: boolean }) {
+export function TextLink({ href, children, className = '', dark = false, ...rest }: LinkProps & { href: string; className?: string; dark?: boolean }) {
   return (
-    <Link href={href} className={`group inline-flex items-center gap-1.5 text-[14.5px] font-semibold ${dark ? 'text-white' : 'text-slate-900'} ${className}`}>
+    <PageLink {...rest} href={href} className={`group inline-flex items-center gap-1.5 text-[14.5px] font-semibold ${dark ? 'text-white' : 'text-slate-900'} ${className}`}>
       {children}
       <ArrowRight className={`w-4 h-4 transition-transform duration-200 ease-out-strong group-hover:translate-x-0.5 ${dark ? 'text-slate-500 group-hover:text-white' : 'text-slate-400 group-hover:text-slate-900'}`} strokeWidth={1.75} />
-    </Link>
+    </PageLink>
   );
 }
 

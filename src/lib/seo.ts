@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { PLANS } from '@/lib/plans';
+import { COURSES } from '@/lib/truck-training/prices';
 
 // Vercel serves www.fleetos.se as the primary domain (fleetos.se redirects there), so every
 // canonical, sitemap entry and structured-data URL must use the www host to match.
@@ -38,15 +39,19 @@ export function pageMetadata({
   description,
   absoluteTitle = false,
   noindex = false,
+  image = OG_IMAGE,
 }: {
   path: string;
   title: string;
   description: string;
   absoluteTitle?: boolean;
   noindex?: boolean;
+  /** A page with an opengraph-image file of its own passes its url and alt text here (1200×630). */
+  image?: { url: string; alt: string };
 }): Metadata {
   const url = absoluteUrl(path);
   const fullTitle = absoluteTitle ? title : `${title} | ${SITE_NAME}`;
+  const ogImage = { ...OG_IMAGE, ...image };
   return {
     title: absoluteTitle ? { absolute: title } : title,
     description,
@@ -58,9 +63,9 @@ export function pageMetadata({
       url,
       title: fullTitle,
       description,
-      images: [OG_IMAGE],
+      images: [ogImage],
     },
-    twitter: { card: 'summary_large_image', title: fullTitle, description, images: [OG_IMAGE.url] },
+    twitter: { card: 'summary_large_image', title: fullTitle, description, images: [ogImage.url] },
     ...(noindex ? { robots: { index: false, follow: true } } : {}),
   };
 }
@@ -211,6 +216,45 @@ export function toolTrackingJsonLd({ name }: { name: string }) {
         publisher: { '@id': ORG_ID },
       },
     ],
+  };
+}
+
+/**
+ * /truckutbildning. WTS Academy holds the training and is the provider; FleetOS quotes and invoices
+ * it and is the seller. Prices come from the same list as the table on the page.
+ */
+export function truckTrainingJsonLd({ description }: { description: string }) {
+  const url = absoluteUrl('/truckutbildning');
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Service',
+    '@id': `${url}#service`,
+    name: 'Truckutbildning för företag',
+    serviceType: 'Truckförarutbildning',
+    url,
+    description,
+    areaServed: { '@type': 'Place', name: 'Mälardalen' },
+    provider: {
+      '@type': 'Organization',
+      name: 'WTS Academy',
+      url: 'https://www.wtsmachinery.se/wts-academy',
+      parentOrganization: { '@type': 'Organization', name: 'WTS Machinery Solutions', url: 'https://www.wtsmachinery.se' },
+    },
+    offers: COURSES.map((c) => ({
+      '@type': 'Offer',
+      name: c.name,
+      url: `${url}#priser`,
+      price: String(c.price),
+      priceCurrency: 'SEK',
+      priceSpecification: {
+        '@type': 'UnitPriceSpecification',
+        price: String(c.price),
+        priceCurrency: 'SEK',
+        unitText: 'deltagare',
+        valueAddedTaxIncluded: false,
+      },
+      seller: { '@type': 'Organization', '@id': ORG_ID, name: SITE_NAME },
+    })),
   };
 }
 
