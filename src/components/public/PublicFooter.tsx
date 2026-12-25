@@ -6,10 +6,10 @@ const FOOTER_COLUMNS = [
   { title: 'Produkt', links: [
     { label: 'Funktioner', href: '/funktioner' },
     { label: 'Priser', href: '/priser' },
+    { label: 'Truckutbildning', href: '/truckutbildning' },
     { label: 'Verktygshantering', href: '/verktygshantering' },
     { label: 'Excel-mall för verktyg', href: '/mallar/inventarielista-verktyg' },
     { label: 'Skräddarsydda system', href: '/skraddarsydd-dashboard' },
-    { label: 'Truckutbildning', href: '/truckutbildning' },
     { label: 'Fortnox-integration', href: '/integrationer/fortnox' },
     { label: 'Serviceprotokoll-integration', href: '/integrationer/serviceprotokoll' },
     { label: 'Kundcase', href: '/kunder' },

@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { label: 'Funktioner', href: '/funktioner' },
   { label: 'Branscher', href: '/#branscher' },
   { label: 'Verktyg', href: '/verktygshantering' },
+  { label: 'Truckutbildning', href: '/truckutbildning' },
   { label: 'Integrationer', href: '/integrationer' },
   { label: 'Priser', href: '/priser' },
   { label: 'Kunder', href: '/kunder' },
@@ -40,7 +41,7 @@ export default function PublicHeader({ cta = DEFAULT_CTA }: { cta?: { label: str
               key={label}
               href={href}
               aria-current={isActive(href) ? 'page' : undefined}
-              className={`px-3 py-1.5 text-[13.5px] font-medium rounded-lg transition-colors duration-150 ${
+              className={`px-2 xl:px-3 py-1.5 text-[13.5px] font-medium rounded-lg transition-colors duration-150 ${
                 isActive(href) ? 'text-slate-900 bg-slate-100' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100/70'
               }`}
             >

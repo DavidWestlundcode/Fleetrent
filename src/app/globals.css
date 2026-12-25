@@ -414,8 +414,20 @@ a:focus-visible, button:focus-visible {
 .truck-goods { opacity: 0.26; }
 .truck-lift { transform: translateY(var(--truck-rise, 0px)); transition: transform 360ms var(--ease-out-strong); }
 .truck-lift-low { transform: translateY(calc(var(--truck-rise, 0px) * 0.5)); }
+/* The line-up on the landing page (TruckTrainingSection): scrolling raises the pallets, one truck
+   after the other. Without scroll timelines they are simply up. A parent with overflow-hidden stops
+   it: the timeline then follows that parent, which never scrolls. */
+@supports (animation-timeline: view()) {
+  @keyframes truck-raise { from { transform: translateY(var(--truck-low, 0px)); } }
+  .truck-lineup > li { view-timeline: --truck block; }
+  .truck-lineup .truck-lift {
+    animation: truck-raise linear both; animation-timeline: --truck;
+    animation-range: cover calc(11% + var(--i) * 2%) cover calc(30% + var(--i) * 2%);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .truck-lift { transition: none; }
+  .truck-lineup .truck-lift { animation: none; }
 }
 
 /* The header bar lets the page shine through. Over the navy form section on /truckutbildning that

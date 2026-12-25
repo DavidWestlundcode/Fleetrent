@@ -1,9 +1,9 @@
 'use client';
 import { ArrowRight, Check } from 'lucide-react';
+import TruckIcon from '@/components/public/TruckIcon';
 import { type CourseId } from '@/lib/truck-training/prices';
 import { guideFor, OTHER_CHOICES, TRUCKS } from '@/lib/truck-training/trucks';
 import { useQuote } from './QuoteProvider';
-import TruckIcon from './TruckIcon';
 
 const EXISTING_CARD: { id: CourseId; label: string }[] = [
   { id: 'komplettering', label: 'Ja, ska köra en ny trucktyp' },

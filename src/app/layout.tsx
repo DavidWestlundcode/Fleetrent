@@ -53,7 +53,9 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="sv" className={`h-full ${jakarta.variable}`}>
+    // data-scroll-behavior: smooth scrolling (globals.css) is for links within a page. Without it, a
+    // link far down one page opens the next one far down too, and glides to the top for over a second.
+    <html lang="sv" data-scroll-behavior="smooth" className={`h-full ${jakarta.variable}`}>
       <head>
         {/* Must run before paint, so a plain inline script (next/script runs later). */}
         <script dangerouslySetInnerHTML={{ __html: CONSENT_PREFLIGHT_SCRIPT }} />

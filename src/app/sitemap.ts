@@ -8,7 +8,7 @@ import { createPublicClient } from '@/lib/supabase/public';
 // never `new Date()` (a lastmod that changes on every build is ignored by Google).
 // Excluded on purpose: /login and /demo (noindex), app routes (behind auth).
 const PAGES: { path: string; lastModified: string }[] = [
-  { path: '/', lastModified: '2026-12-15' },
+  { path: '/', lastModified: '2026-12-25' },
   { path: '/funktioner', lastModified: '2026-12-15' },
   { path: '/uthyrning', lastModified: '2026-12-15' },
   { path: '/uthyrning/truckar', lastModified: '2026-12-25' },

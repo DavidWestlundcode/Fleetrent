@@ -54,13 +54,15 @@ export function QuoteProvider({ children }: { children: React.ReactNode }) {
     // are not in our state yet.
     const ticked = (name: string) =>
       [...root.current!.querySelectorAll<HTMLInputElement>(`input[name="${name}"]:checked`)].map((i) => i.value);
-    const trucks = [...ticked('pick-truck'), ...ticked('trucks')];
+    // The trucks on the landing page link here with their type: /truckutbildning#b1.
+    const linked = window.location.hash.slice(1);
+    const trucks = inOrder(TRUCK_CHOICES, [...ticked('pick-truck'), ...ticked('trucks'), linked]);
     const courses = [...ticked('pick-course'), ...ticked('courses')];
     const place = ticked('place')[0];
     if (!trucks.length && !courses.length && (!place || place === NOTHING.place)) return;
     const frame = requestAnimationFrame(() => setChoices({
       suggested: false,
-      trucks: inOrder(TRUCK_CHOICES, trucks),
+      trucks,
       courses: inOrder(COURSES, courses),
       place: PLACES.find((p) => p.id === place)?.id ?? NOTHING.place,
     }));

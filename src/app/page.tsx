@@ -11,6 +11,7 @@ import PublicHeader from '@/components/public/PublicHeader';
 import PublicFooter from '@/components/public/PublicFooter';
 import FAQSection from '@/components/public/FAQSection';
 import LatestEventsSection from '@/components/public/LatestEventsSection';
+import TruckTrainingSection from '@/components/public/TruckTrainingSection';
 import JsonLd from '@/components/public/JsonLd';
 import { organizationJsonLd, pageMetadata, softwareApplicationJsonLd, websiteJsonLd } from '@/lib/seo';
 
@@ -552,6 +553,8 @@ export default function LandingPage() {
             </ol>
           </div>
         </section>
+
+        <TruckTrainingSection />
 
         <LatestEventsSection />
 
