@@ -185,7 +185,7 @@ export default function LandingPage() {
                     height={height}
                     loading="lazy"
                     decoding="async"
-                    className={`${className} w-auto grayscale opacity-60 transition-[filter,opacity] duration-200 group-hover:grayscale-0 group-hover:opacity-100`}
+                    className={`${className} w-auto transition-opacity duration-200 group-hover:opacity-75`}
                   />
                 </Link>
               ))}
