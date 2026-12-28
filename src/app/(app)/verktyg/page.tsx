@@ -211,7 +211,7 @@ function useSetup() {
     { id: 'forrad', title: 'Lägg upp förråden', text: 'Var verktygen hör hemma när de är inne.', href: '/settings?tab=verktyg', done: locations.some((l) => l.kind === 'forrad' && l.active) },
     { id: 'personal', title: 'Lägg in personalen', text: 'Alla som tar ut verktyg, med telefonnummer.', href: '/verktyg/personal', done: people.some((p) => p.active) },
     { id: 'bilar', title: 'Lägg in servicebilarna', text: 'Med vem som kör. Verktygen i bilen följer bilen.', href: '/verktyg/servicebilar', done: locations.some((l) => l.kind === 'bil' && l.active) },
-    { id: 'projekt', title: 'Lägg upp projekten', text: 'För hand, eller hämta dem från Fortnox under Inställningar.', href: '/verktyg/projekt', done: projects.length > 0 },
+    { id: 'projekt', title: 'Lägg upp projekten', text: 'Med era egna projektnummer, så att uttagen hamnar rätt.', href: '/verktyg/projekt', done: projects.length > 0 },
     { id: 'verktyg', title: 'Lägg in verktygen', text: 'Klistra in listan från Excel med era egna nummer.', href: '/verktyg/lista?importera=1', done: tools.length > 0 },
     { id: 'etiketter', title: 'Skriv ut QR-etiketter', text: 'Klart när det första verktyget har tagits ut.', href: '/verktyg/etiketter', done: events.length > 0 },
     { id: 'inlogg', title: 'Ge teknikerna inloggning', text: 'Under Personal, med rollen Tekniker.', href: '/verktyg/personal', done: people.some((p) => p.userId && accountRoles[p.userId] === 'tekniker') },

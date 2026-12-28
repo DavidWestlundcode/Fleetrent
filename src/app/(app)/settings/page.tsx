@@ -11,7 +11,10 @@ import type { User as SupabaseUser } from '@supabase/supabase-js';
 import { useStore } from '@/store';
 import { useProducts } from '@/lib/products';
 import { FortnoxProjectImport, VerktygDataCard, VerktygSettings } from '@/components/verktyg/settings';
+import { RolesOverview } from '@/components/verktyg/RolesOverview';
 import { OrgLogoSettings } from '@/components/layout/OrgLogo';
+import { ROLE_LABEL, TOOL_ROLES } from '@/lib/verktyg/roles';
+import { useVerktyg } from '@/lib/verktyg/store';
 
 const inputClass = 'w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white';
 
@@ -25,15 +28,8 @@ const TABS = [
 
 type Tab = (typeof TABS)[number]['id'];
 
-const ROLE_LABELS: Record<string, string> = {
-  admin: 'Admin',
-  saljare: 'Säljare',
-  verkstad: 'Verkstad',
-  forrad: 'Förråd',
-  tekniker: 'Tekniker',
-};
-
-function FortnoxCard({ rental, verktyg, canImportProjects }: { rental: boolean; verktyg: boolean; canImportProjects: boolean }) {
+/** Only for companies with rental. FleetOS Verktyg on its own does not use Fortnox. */
+function FortnoxCard({ verktyg, canImportProjects }: { verktyg: boolean; canImportProjects: boolean }) {
   const searchParams = useSearchParams();
   const [status, setStatus] = useState<'loading' | 'connected' | 'disconnected'>('loading');
   const [connectedAt, setConnectedAt] = useState<string | null>(null);
@@ -78,11 +74,9 @@ function FortnoxCard({ rental, verktyg, canImportProjects }: { rental: boolean; 
           <div>
             <p className="text-sm font-semibold text-slate-800">Fortnox</p>
             <p className="text-xs text-slate-500">
-              {rental && verktyg
+              {verktyg
                 ? 'Ordrar vid fakturering och projekt till verktygsregistret'
-                : verktyg
-                  ? 'Hämta projekt från Fortnox till verktygsregistret'
-                  : 'Skapa ordrar automatiskt i Fortnox vid fakturering'}
+                : 'Skapa ordrar automatiskt i Fortnox vid fakturering'}
             </p>
           </div>
         </div>
@@ -132,9 +126,7 @@ function FortnoxCard({ rental, verktyg, canImportProjects }: { rental: boolean; 
       <ConfirmDialog
         open={showDisconnectConfirm}
         title="Koppla bort Fortnox"
-        message={rental
-          ? 'Koppla bort Fortnox-integrationen? Ordrar kommer inte längre skickas dit automatiskt.'
-          : 'Koppla bort Fortnox-integrationen? Projekt som redan hämtats ligger kvar.'}
+        message="Koppla bort Fortnox-integrationen? Ordrar kommer inte längre skickas dit automatiskt."
         confirmLabel="Koppla bort"
         onConfirm={handleDisconnect}
         onCancel={() => setShowDisconnectConfirm(false)}
@@ -181,6 +173,9 @@ function SettingsInner() {
   const superAdmin = useProducts((s) => s.superAdmin);
   const [editMemberSaving, setEditMemberSaving] = useState(false);
   const [editMemberError, setEditMemberError] = useState('');
+  const [roleSavingId, setRoleSavingId] = useState<string | null>(null);
+  const [roleMessage, setRoleMessage] = useState<{ id: string; ok: boolean; text: string } | null>(null);
+  const [confirmAdmin, setConfirmAdmin] = useState<Member | null>(null);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteStatus, setInviteStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [inviteError, setInviteError] = useState('');
@@ -213,7 +208,12 @@ function SettingsInner() {
   const { userId, maxUsers } = useStore();
   const isAdmin = currentUserRole === 'admin';
   const canManageVerktyg = superAdmin || isAdmin || currentUserRole === 'forrad';
-  const tabs = TABS.filter((t) => t.id !== 'verktyg' || hasVerktyg);
+  const tabs = TABS
+    .filter((t) => t.id !== 'verktyg' || hasVerktyg)
+    .map((t) => (t.id === 'integrations' && !hasRental ? { ...t, label: 'Import och export' } : t));
+  // Tools-only companies change role directly in the member list. With rental the pencil does it.
+  const toolsOnly = hasVerktyg && !hasRental;
+  const canChangeRoles = isAdmin || superAdmin;
   const atUserLimit = members.length >= maxUsers;
 
   const [org, setOrg] = useState<OrgForm>({
@@ -423,6 +423,31 @@ function SettingsInner() {
     setEditMemberName(m.fullName === '(Ej namngivet)' ? '' : m.fullName);
     setEditMemberRole(m.role);
     setEditMemberError('');
+  };
+
+  const changeRole = async (m: Member, role: string) => {
+    setConfirmAdmin(null);
+    setRoleSavingId(m.id);
+    setRoleMessage(null);
+    try {
+      const res = await fetch('/api/verktyg/inloggning', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: m.id, role }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setRoleMessage({ id: m.id, ok: false, text: data.error || 'Rollen kunde inte ändras. Försök igen.' });
+        return;
+      }
+      setMembers((prev) => prev.map((x) => (x.id === m.id ? { ...x, role } : x)));
+      useVerktyg.setState((s) => ({ accountRoles: { ...s.accountRoles, [m.id]: role } }));
+      setRoleMessage({ id: m.id, ok: true, text: `Sparat. ${m.fullName} har nu rollen ${ROLE_LABEL[role]}.` });
+    } catch {
+      setRoleMessage({ id: m.id, ok: false, text: 'Ingen kontakt med servern. Försök igen.' });
+    } finally {
+      setRoleSavingId(null);
+    }
   };
 
   const handleSaveMember = async (memberId: string) => {
@@ -699,7 +724,7 @@ function SettingsInner() {
                                   placeholder="Namn"
                                   className={`${inputClass} flex-1 min-w-[160px]`}
                                 />
-                                <select
+                                {!toolsOnly && <select
                                   value={editMemberRole}
                                   onChange={(e) => setEditMemberRole(e.target.value)}
                                   className={`${inputClass} w-40`}
@@ -709,7 +734,7 @@ function SettingsInner() {
                                   {(hasRental || editMemberRole === 'verkstad') && <option value="verkstad">Verkstad</option>}
                                   {(hasVerktyg || editMemberRole === 'forrad') && <option value="forrad">Förråd (verktyg)</option>}
                                   {(hasVerktyg || editMemberRole === 'tekniker') && <option value="tekniker">Tekniker (verktyg)</option>}
-                                </select>
+                                </select>}
                               </div>
                               {editMemberError && <p className="text-xs text-red-600">{editMemberError}</p>}
                               <div className="flex gap-2">
@@ -732,7 +757,8 @@ function SettingsInner() {
                               </div>
                             </div>
                           ) : (
-                            <div className="flex items-center justify-between">
+                            <>
+                            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                               <div className="flex items-center gap-3">
                                 <div className="w-9 h-9 rounded-full bg-blue-600 flex items-center justify-center text-white text-sm font-semibold shrink-0">
                                   {m.fullName.charAt(0).toUpperCase()}
@@ -747,6 +773,22 @@ function SettingsInner() {
                                 </div>
                               </div>
                               <div className="flex items-center gap-2">
+                                {toolsOnly && canChangeRoles && !isSelf ? (
+                                  <>
+                                    {roleSavingId === m.id && <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-400" aria-hidden />}
+                                    <select
+                                      value={m.role}
+                                      onChange={(e) => (e.target.value === 'admin' ? setConfirmAdmin(m) : changeRole(m, e.target.value))}
+                                      disabled={roleSavingId !== null}
+                                      aria-label={`Roll för ${m.fullName}`}
+                                      className="px-2.5 py-1.5 text-[13px] font-medium text-slate-700 bg-white border border-slate-200 rounded-lg cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60"
+                                    >
+                                      {!TOOL_ROLES.some((r) => r === m.role) && <option value={m.role} disabled>{ROLE_LABEL[m.role] ?? m.role}</option>}
+                                      {TOOL_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+                                    </select>
+                                  </>
+                                ) : (
+                                <>
                                 {m.role === 'admin' && (
                                   <Shield className="w-3.5 h-3.5 text-blue-500" />
                                 )}
@@ -757,20 +799,28 @@ function SettingsInner() {
                                     ? 'bg-orange-50 border-orange-200 text-orange-700'
                                     : 'bg-slate-50 border-slate-200 text-slate-600'
                                 }`}>
-                                  {ROLE_LABELS[m.role] ?? m.role}
+                                  {ROLE_LABEL[m.role] ?? m.role}
                                 </span>
+                                </>
+                                )}
                                 {isAdmin && !isSelf && (
                                   <button
                                     type="button"
                                     onClick={() => startEditingMember(m)}
                                     className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
-                                    aria-label="Redigera medlem"
+                                    aria-label={toolsOnly ? `Ändra namn på ${m.fullName}` : 'Redigera medlem'}
                                   >
                                     <Pencil className="w-3.5 h-3.5" />
                                   </button>
                                 )}
                               </div>
                             </div>
+                            <div aria-live="polite">
+                              {roleMessage?.id === m.id && (
+                                <p className={`mt-1.5 pl-12 text-xs font-medium ${roleMessage.ok ? 'text-emerald-700' : 'text-red-600'}`}>{roleMessage.text}</p>
+                              )}
+                            </div>
+                            </>
                           )}
                         </div>
                         );
@@ -778,6 +828,8 @@ function SettingsInner() {
                     </div>
                   )}
                 </div>
+
+                {hasVerktyg && <RolesOverview myRole={currentUserRole} canEdit={canChangeRoles} />}
 
                 {isAdmin && hasVerktyg && (
                   <div className="flex gap-3 bg-blue-50/60 border border-blue-100 rounded-2xl p-4 text-sm text-slate-600">
@@ -931,18 +983,30 @@ function SettingsInner() {
               </div>
             )}
 
+            <ConfirmDialog
+              open={confirmAdmin !== null}
+              title={`Gör ${confirmAdmin?.fullName ?? ''} till admin?`}
+              message="En admin kan allt i FleetOS: skapa inloggningar, byta roll på andra och ändra företagets uppgifter."
+              confirmLabel="Gör till admin"
+              danger={false}
+              onConfirm={() => confirmAdmin && changeRole(confirmAdmin, 'admin')}
+              onCancel={() => setConfirmAdmin(null)}
+            />
+
             {/* ---- VERKTYG ---- */}
             {activeTab === 'verktyg' && hasVerktyg && <VerktygSettings />}
 
             {/* ---- INTEGRATIONER ---- */}
             {activeTab === 'integrations' && (
               <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6">
-                <h2 className="font-semibold text-slate-900 mb-1">Integrationer</h2>
-                <p className="text-sm text-slate-500 mb-6">Anslut FleetOS till externa system</p>
+                <h2 className="font-semibold text-slate-900 mb-1">{hasRental ? 'Integrationer' : 'Import och export'}</h2>
+                <p className="text-sm text-slate-500 mb-6">{hasRental ? 'Anslut FleetOS till externa system' : 'Flytta data in i och ut ur FleetOS'}</p>
                 <div className="space-y-4">
-                  <Suspense fallback={<div className="h-20 bg-slate-50 rounded-xl animate-pulse" />}>
-                    <FortnoxCard rental={hasRental} verktyg={hasVerktyg} canImportProjects={canManageVerktyg} />
-                  </Suspense>
+                  {hasRental && (
+                    <Suspense fallback={<div className="h-20 bg-slate-50 rounded-xl animate-pulse" />}>
+                      <FortnoxCard verktyg={hasVerktyg} canImportProjects={canManageVerktyg} />
+                    </Suspense>
+                  )}
 
                   {hasVerktyg && <VerktygDataCard canImport={canManageVerktyg} />}
 

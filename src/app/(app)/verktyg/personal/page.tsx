@@ -14,20 +14,7 @@ import {
 import { EmptyRegister, ToolTable } from '@/components/verktyg/tables';
 import { ToolDrawer } from '@/components/verktyg/ToolDrawer';
 import { EventRow } from '@/components/verktyg/events';
-
-const ROLE_LABEL: Record<string, string> = {
-  tekniker: 'Tekniker',
-  forrad: 'Förråd',
-  admin: 'Admin',
-  saljare: 'Säljare',
-  verkstad: 'Verkstad',
-};
-
-const ROLE_HELP: Record<string, string> = {
-  tekniker: 'Hanterar sina egna verktyg, i mobilen eller på datorn: tar ut, tar över, lämnar över, lämnar tillbaka och rapporterar skador.',
-  forrad: 'Allt en tekniker kan, plus registrerar åt andra vid förrådsdisken, service, saknade verktyg, registret, servicebilar och lagersaldon.',
-  admin: 'Allt ovan, plus inloggningar och roller.',
-};
+import { ROLE_HELP, ROLE_LABEL } from '@/lib/verktyg/roles';
 
 export default function PersonalPage() {
   return (
