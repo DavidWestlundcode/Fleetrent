@@ -14,7 +14,7 @@ const PAGES: { path: string; lastModified: string }[] = [
   { path: '/uthyrning/truckar', lastModified: '2026-12-25' },
   { path: '/uthyrning/byggmaskiner', lastModified: '2026-12-15' },
   { path: '/uthyrning/liftar', lastModified: '2026-10-07' },
-  { path: '/verktygshantering', lastModified: '2026-12-15' },
+  { path: '/verktygshantering', lastModified: '2026-12-28' },
   { path: '/mallar/inventarielista-verktyg', lastModified: '2026-12-15' },
   { path: '/skraddarsydd-dashboard', lastModified: '2026-12-15' },
   { path: '/truckutbildning', lastModified: '2026-12-25' },

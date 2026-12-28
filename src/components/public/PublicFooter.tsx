@@ -36,7 +36,7 @@ const FOOTER_COLUMNS = [
   ]},
 ];
 
-export default function PublicFooter() {
+export default function PublicFooter({ demoHref = '/kom-igang' }: { demoHref?: string }) {
   return (
     <footer className="bg-slate-50 border-t border-slate-200/70">
       <div className="max-w-6xl mx-auto px-6 pt-16 pb-10">
@@ -50,7 +50,7 @@ export default function PublicFooter() {
               Uthyrningssystem för företag som hyr ut maskiner, truckar och liftar.
             </p>
             <Link
-              href="/kom-igang"
+              href={demoHref}
               className="inline-flex mt-6 px-4 py-2 rounded-xl bg-white ring-1 ring-slate-900/10 text-[13px] font-semibold text-slate-900 hover:ring-slate-900/20 transition-[box-shadow,transform] duration-150 ease-out-strong active:scale-[0.97]"
             >
               Boka demo
