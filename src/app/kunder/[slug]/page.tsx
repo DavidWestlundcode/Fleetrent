@@ -90,9 +90,9 @@ export default async function KundCasePage({ params }: { params: Promise<{ slug:
 
           {/* CTA */}
           <div className="mt-16 text-center border-t border-slate-100 pt-12">
-            <p className="text-slate-500 text-[14px] mb-6">Vill ni se hur samma flöde fungerar för er maskinuthyrning?</p>
+            <p className="text-slate-500 text-[14px] mb-6">{c.cta.text}</p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-              <Link href="/kom-igang" className="flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition-colors text-[14px]">
+              <Link href={c.cta.href} className="flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition-colors text-[14px]">
                 Boka demo <ArrowRight className="w-4 h-4" />
               </Link>
               <Link href="/kontakt" className="flex items-center gap-2 px-6 py-3 border border-slate-200 hover:border-slate-300 text-slate-700 font-medium rounded-xl transition-colors text-[14px]">

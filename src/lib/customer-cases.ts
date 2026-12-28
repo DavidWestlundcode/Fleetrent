@@ -9,6 +9,8 @@ export interface CustomerCase {
   /** `link` is shown last in the section, as its own sentence after `text`. */
   sections: { heading: string; paragraphs: string[]; link?: { text: string; label: string; href: string } }[];
   related: { href: string; title: string; desc: string }[];
+  /** The closing line and where "Boka demo" goes. Differs between rental and tool customers. */
+  cta: { text: string; href: string };
   /** Date the case text last changed — used as lastmod in the sitemap. */
   lastModified: string;
 }
@@ -71,6 +73,66 @@ export const CUSTOMER_CASES: CustomerCase[] = [
       { href: '/integrationer/serviceprotokoll', title: 'Serviceprotokoll-integration', desc: 'Vad som hämtas och hur ofta' },
       { href: '/funktioner', title: 'Alla funktioner', desc: 'Från maskinregister till lönsamhet per maskin' },
     ],
+    cta: { text: 'Vill ni se hur samma flöde fungerar för er maskinuthyrning?', href: '/kom-igang' },
     lastModified: '2026-12-25',
+  },
+  {
+    slug: 'strandcon',
+    name: 'Strandcon',
+    logo: '/strandcon-logo.png',
+    industry: 'Rivning och sanering',
+    summary: 'Rivningsföretaget Strandcon använder FleetOS Verktyg för att se var verktygen finns, vem som har dem och vilket projekt de används på.',
+    highlights: [
+      'QR-etiketter med Strandcons egna verktygsnummer',
+      'Varje uttag visar vem som har verktyget och på vilket projekt',
+      'Förråd, servicebilar och förbrukningsmaterial i samma system',
+    ],
+    sections: [
+      {
+        heading: 'Om Strandcon',
+        paragraphs: [
+          'Strandcon AB är ett rivningsföretag med bas i Tyresö som arbetar i hela Stockholmsregionen. De river, demonterar selektivt och sanerar åt företag, fastighetsägare och projektorganisationer, och tar hand om material som kan återvinnas.',
+          'Det är arbete som kräver mycket utrustning. Sågar, borrmaskiner och andra verktyg flyttas hela tiden mellan förrådet, servicebilarna och projekten.',
+        ],
+      },
+      {
+        heading: 'Vem har verktyget?',
+        paragraphs: [
+          'Strandcon hyr inte ut maskiner. De ville ha koll på sina egna: vilka verktyg som är ute, vem som har dem och på vilket projekt. Ibland går ett verktyg direkt från en kollega till en annan utan att passera förrådet, och även det behövde synas.',
+          'FleetOS var från början ett system för maskinuthyrning. Strandcons önskemål blev starten på FleetOS Verktyg, som i dag är en egen del av samma system.',
+        ],
+      },
+      {
+        heading: 'Skanna, välj projekt, klart',
+        paragraphs: [
+          'Varje verktyg får en QR-etikett med det nummer Strandcon själva använder. Den som behöver verktyget skannar etiketten med mobilkameran och väljer projekt. Ingen app behöver installeras, och förrådet kan också lämna ut åt andra från datorn.',
+          'Ska verktyget vidare till en kollega lämnas det över direkt i mobilen. Då står det på rätt person, även när det aldrig har varit tillbaka i förrådet.',
+        ],
+      },
+      {
+        heading: 'Servicebilar och förbrukningsmaterial',
+        paragraphs: [
+          'Strandcon ville att verktygen skulle höra till bilen, inte till den som råkar köra den. I FleetOS Verktyg har varje servicebil en förare som ansvarar för det som ligger i den. Byter bilen förare ligger verktygen kvar, och ansvaret går över till den nya föraren.',
+          'Sågblad, borrar och annat som tar slut har ett eget lagersaldo och en beställningsgräns. Uttagen registreras per projekt, så att det går att se vad som har gått åt och när det är dags att beställa nytt.',
+        ],
+      },
+      {
+        heading: 'Överblick för ledningen',
+        paragraphs: [
+          'Ledningen ser allt på ett ställe: vad som finns i förrådet, vad som ligger i bilarna och vad som är ute på projekt. Varje verktyg har en egen historik med uttag, överlämningar och returer, och skador som rapporteras från mobilen syns tills de är åtgärdade.',
+        ],
+        link: {
+          text: 'Samma system finns för andra företag som vill ha koll på sina verktyg.',
+          label: 'Läs mer om FleetOS Verktyg',
+          href: '/verktygshantering',
+        },
+      },
+    ],
+    related: [
+      { href: '/verktygshantering', title: 'Verktygshantering med QR-etiketter', desc: 'Alla funktioner i FleetOS Verktyg' },
+      { href: '/mallar/inventarielista-verktyg', title: 'Excel-mall för verktyg', desc: 'Gratis inventarielista som går att importera' },
+    ],
+    cta: { text: 'Vill ni också veta var verktygen finns och vem som har dem?', href: '/kom-igang?produkt=verktyg' },
+    lastModified: '2026-12-28',
   },
 ];

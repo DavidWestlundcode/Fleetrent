@@ -49,6 +49,13 @@ const SCREENS = {
   statistik: { src: '/screens/statistik-v2.png', width: 2904, height: 2340 },
 };
 
+// Each logo links to that customer's case (lib/customer-cases.ts). Strandcon's wordmark has no
+// second line, so it is set lower than WTS to carry the same visual weight.
+const CUSTOMER_LOGOS = [
+  { href: '/kunder/wts-machinery-solutions', src: '/wts-logo.png', alt: 'WTS Machinery Solutions', width: 200, height: 56, className: 'h-7' },
+  { href: '/kunder/strandcon', src: '/strandcon-logo.png', alt: 'Strandcon AB', width: 600, height: 80, className: 'h-[18px]' },
+];
+
 const FACTS = [
   { end: 1495, suffix: ' kr', label: 'per månad för Start, exkl. moms' },
   { end: 0, suffix: ' kr', label: 'i installationsavgift och ingen bindningstid' },
@@ -163,22 +170,26 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* Customer logo */}
+        {/* Customer logos */}
         <section aria-label="Kunder" className="px-4 sm:px-6">
           <div className="max-w-6xl mx-auto py-9 border-y border-slate-100 flex flex-col sm:flex-row items-center gap-5 sm:gap-10">
-            <p className="text-[14px] text-slate-500">Används av uthyrare som</p>
-            <Link href="/kunder/wts-machinery-solutions" className="group">
-              {/* eslint-disable-next-line @next/next/no-img-element -- 4 KB PNG, not worth the optimizer */}
-              <img
-                src="/wts-logo.png"
-                alt="WTS Machinery Solutions"
-                width={200}
-                height={56}
-                loading="lazy"
-                decoding="async"
-                className="h-7 w-auto grayscale opacity-60 transition-[filter,opacity] duration-200 group-hover:grayscale-0 group-hover:opacity-100"
-              />
-            </Link>
+            <p className="text-[14px] text-slate-500">Används av företag som</p>
+            <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-5">
+              {CUSTOMER_LOGOS.map(({ href, src, alt, width, height, className }) => (
+                <Link key={href} href={href} className="group">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- small PNGs, not worth the optimizer */}
+                  <img
+                    src={src}
+                    alt={alt}
+                    width={width}
+                    height={height}
+                    loading="lazy"
+                    decoding="async"
+                    className={`${className} w-auto grayscale opacity-60 transition-[filter,opacity] duration-200 group-hover:grayscale-0 group-hover:opacity-100`}
+                  />
+                </Link>
+              ))}
+            </div>
           </div>
         </section>
 
