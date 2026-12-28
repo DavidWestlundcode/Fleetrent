@@ -8,6 +8,7 @@ import {
   type Consumable, type EventType, type Location, type Movement, type Person, type Project,
   type Settings, type Tool, type ToolEvent,
 } from './types';
+import { forradRules, may, type ForradRules, type Permission } from './roles';
 
 // Client store for FleetOS Verktyg. Loads the organization's whole tool register (a company has
 // hundreds of tools, not hundreds of thousands), keeps it live over Supabase Realtime, and
@@ -53,6 +54,8 @@ interface VerktygState {
   accounts: Record<string, string>;
   /** FleetOS role per account (admin, forrad, tekniker …). */
   accountRoles: Record<string, string>;
+  /** What this company lets Förråd do. */
+  forrad: ForradRules;
   now: number;
 
   init: () => Promise<void>;
@@ -145,6 +148,7 @@ export const useVerktyg = create<VerktygState>()((set, get) => ({
   settings: { reorderEmails: [] },
   accounts: {},
   accountRoles: {},
+  forrad: forradRules(null),
   now: Date.now(),
 
   init: () => {
@@ -188,7 +192,7 @@ export const useVerktyg = create<VerktygState>()((set, get) => ({
     const orgId = get().orgId;
     if (!orgId) return;
     const q = (table: string) => sb().from(table).select('*').eq('organization_id', orgId);
-    const [tools, people, projects, locations, consumables, events, movements, settings, members] = await Promise.all([
+    const [tools, people, projects, locations, consumables, events, movements, settings, members, rules] = await Promise.all([
       q('tools').is('archived_at', null).limit(10000),
       q('tool_people').order('name').limit(2000),
       q('tool_projects').order('code').limit(2000),
@@ -198,6 +202,7 @@ export const useVerktyg = create<VerktygState>()((set, get) => ({
       q('consumable_movements').order('created_at', { ascending: false }).limit(3000),
       sb().from('tool_settings').select('*').eq('organization_id', orgId).maybeSingle(),
       sb().from('organization_members').select('user_id').eq('organization_id', orgId),
+      sb().from('tool_role_permissions').select('forrad').eq('organization_id', orgId).maybeSingle(),
     ]);
     const first = [tools, people, projects, locations, consumables, events, movements].find((r) => r.error)?.error;
     if (first) {
@@ -225,6 +230,8 @@ export const useVerktyg = create<VerktygState>()((set, get) => ({
       settings: { reorderEmails: (settings.data?.reorder_emails as string[] | undefined) ?? [] },
       accounts,
       accountRoles,
+      // Before the migration has been run the table is missing, and the defaults apply.
+      forrad: rules.error && !isMissingSchema(rules.error) ? get().forrad : forradRules(rules.data?.forrad),
       now: Date.now(),
     });
   },
@@ -606,6 +613,12 @@ function listen(orgId: string) {
 
 /* ── Derived helpers ───────────────────────────────────────────────── */
 
+/** May the signed-in user do this? For Förråd it follows what the company's admin has chosen. */
+export function useCan(what: Permission) {
+  return useVerktyg((s) => may(s.role, s.superAdmin, s.forrad, what));
+}
+
+/** Admin or Förråd, whatever the choices are. To show things, not to allow them: use useCan for that. */
 export function useCanManage() {
   return useVerktyg((s) => canManage(s.role, s.superAdmin));
 }

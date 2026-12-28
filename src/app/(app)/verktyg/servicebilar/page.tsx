@@ -4,7 +4,7 @@ import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Car, ChevronLeft, Plus, Pencil, Warehouse, PackageOpen } from 'lucide-react';
 import Header from '@/components/layout/Header';
-import { defaultStore, useCanManage, useMe, useVerktyg } from '@/lib/verktyg/store';
+import { defaultStore, useCan, useMe, useVerktyg } from '@/lib/verktyg/store';
 import { formatKr } from '@/lib/verktyg/format';
 import {
   Avatar, Card, CardHead, ErrorText, Field, Flash, GhostButton, Modal, PrimaryButton, inputCls, useLookups,
@@ -27,7 +27,7 @@ function Servicebilar() {
   const params = useSearchParams();
   const carId = params.get('bil');
   const { locations, tools } = useVerktyg();
-  const manage = useCanManage();
+  const manage = useCan('bilar');
   const lk = useLookups();
   const [editing, setEditing] = useState<Location | 'new' | null>(null);
   const cars = locations.filter((l) => l.kind === 'bil').sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name, 'sv', { numeric: true }));
@@ -92,7 +92,7 @@ function Servicebilar() {
 
 function CarDetail({ car, onBack, onEdit }: { car: Location; onBack: () => void; onEdit: () => void }) {
   const { tools, locations, register, saveLocation, people } = useVerktyg();
-  const manage = useCanManage();
+  const manage = useCan('bilar');
   const me = useMe();
   const lk = useLookups();
   const [toolId, setToolId] = useState<string | null>(null);
@@ -100,8 +100,9 @@ function CarDetail({ car, onBack, onEdit }: { car: Location; onBack: () => void;
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const driver = lk.person.get(car.driverId ?? '');
+  const forOthers = useCan('disk');
   const isDriver = !!me && me.id === car.driverId;
-  const canLoad = manage || isDriver;
+  const canLoad = forOthers || isDriver;
   const store = defaultStore(locations);
 
   const inside = tools.filter((t) => t.status === 'inne' && t.locationId === car.id);

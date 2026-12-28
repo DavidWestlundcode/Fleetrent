@@ -217,7 +217,7 @@ export function toMovement(r: Row): Movement {
   };
 }
 
-/** Roles that may edit the register (tools, people, projects, places, consumables). */
+/** The roles that look after the register. What Förråd may change is in roles.ts (may). */
 export function canManage(role: string | null, superAdmin = false) {
   return superAdmin || role === 'admin' || role === 'forrad';
 }

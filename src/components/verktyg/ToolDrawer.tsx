@@ -7,7 +7,7 @@ import {
   X, Printer, PackageCheck, PackageOpen, Wrench, TriangleAlert, Pencil, Car, Phone, MessageSquareText, ArrowRight,
   ArrowLeftRight, CircleCheck, Warehouse,
 } from 'lucide-react';
-import { defaultStore, useCanManage, useMe, useVerktyg } from '@/lib/verktyg/store';
+import { defaultStore, useCan, useMe, useVerktyg } from '@/lib/verktyg/store';
 import { daysSince, formatDate, formatKr, telHref, timeAgo, toolPageHref, toolQrUrl } from '@/lib/verktyg/format';
 import type { EventType, Location, Person, Tool, ToolEvent } from '@/lib/verktyg/types';
 import {
@@ -54,7 +54,8 @@ const formKey = (f: Form) => `${f.action}:${f.self ? 'me' : ''}:${f.to ?? ''}`;
 export function ToolNow({ tool, history }: { tool: Tool; history: ToolEvent[] }) {
   const now = useVerktyg((s) => s.now);
   const locations = useVerktyg((s) => s.locations);
-  const manage = useCanManage();
+  const forOthers = useCan('disk');
+  const canReport = useCan('avvikelser');
   const me = useMe();
   const lk = useLookups();
   const [form, setForm] = useState<Form | null>(null);
@@ -122,7 +123,7 @@ export function ToolNow({ tool, history }: { tool: Tool; history: ToolEvent[] })
             <TriangleAlert className="w-4 h-4 shrink-0 mt-0.5 text-orange-600" aria-hidden />
             <span><b>Skada anmäld</b>{tool.damageAt ? ` ${timeAgo(tool.damageAt, now)}` : ''}: {tool.damageNote}</span>
           </p>
-          {manage && (
+          {canReport && (
             <button onClick={() => open({ action: 'atgardad' })} className="text-[12.5px] font-semibold text-orange-800 underline underline-offset-2 cursor-pointer">
               Markera som åtgärdad
             </button>
@@ -141,7 +142,7 @@ export function ToolNow({ tool, history }: { tool: Tool; history: ToolEvent[] })
 
       {form ? (
         <ActionForm key={formKey(form)} tool={tool} form={form} onDone={done} onCancel={() => setForm(null)} />
-      ) : manage ? (
+      ) : forOthers ? (
         <div className="flex flex-wrap gap-2 pt-1">
           {tool.status !== 'service' && (
             <ActionButton icon={PackageOpen} primary onClick={() => open({ action: 'ut' })}>
@@ -155,21 +156,32 @@ export function ToolNow({ tool, history }: { tool: Tool; history: ToolEvent[] })
           )}
           <ActionButton icon={Car} onClick={() => open({ action: 'flytt' })}>Lägg i bil eller förråd</ActionButton>
           <ActionButton icon={TriangleAlert} onClick={() => open({ action: 'skada' })}>Rapportera skada</ActionButton>
-          {tool.status !== 'service' && <ActionButton icon={Wrench} onClick={() => open({ action: 'service' })}>Skicka på service</ActionButton>}
-          {tool.status === 'ute' && <ActionButton icon={TriangleAlert} tone="red" onClick={() => open({ action: 'saknas' })}>Markera som saknad</ActionButton>}
+          {canReport && <ReportButtons tool={tool} open={open} />}
         </div>
       ) : (
-        <TechnicianButtons tool={tool} me={me} locations={locations} open={open} />
+        <TechnicianButtons tool={tool} me={me} locations={locations} open={open} canReport={canReport} />
       )}
+    </>
+  );
+}
+
+/** Service and missing, for those who may report that. */
+function ReportButtons({ tool, open }: { tool: Tool; open: (f: Form) => void }) {
+  return (
+    <>
+      {tool.status !== 'service' && <ActionButton icon={Wrench} onClick={() => open({ action: 'service' })}>Skicka på service</ActionButton>}
+      {tool.status === 'ute' && <ActionButton icon={TriangleAlert} tone="red" onClick={() => open({ action: 'saknas' })}>Markera som saknad</ActionButton>}
     </>
   );
 }
 
 /**
  * What a technician can do with a tool: the same as in the phone view, and nothing on someone
- * else's behalf. The database enforces the same rules (verktyg_registrera).
+ * else's behalf. Förråd gets the same buttons in a company that has turned off the counter for
+ * them. The database enforces the same rules (verktyg_registrera).
  */
-function TechnicianButtons({ tool, me, locations, open }: { tool: Tool; me: Person | null; locations: Location[]; open: (f: Form) => void }) {
+function TechnicianButtons({ tool, me, locations, open, canReport }: { tool: Tool; me: Person | null; locations: Location[]; open: (f: Form) => void; canReport: boolean }) {
+  const inStoreRoom = useVerktyg((s) => s.role === 'forrad');
   const damage = <ActionButton icon={TriangleAlert} onClick={() => open({ action: 'skada' })}>Rapportera skada</ActionButton>;
   if (!me) {
     return (
@@ -210,11 +222,15 @@ function TechnicianButtons({ tool, me, locations, open }: { tool: Tool; me: Pers
         )}
         {carTarget && <ActionButton icon={Car} onClick={() => open({ action: 'flytt', to: carTarget.id })}>Lägg i {carTarget.name}</ActionButton>}
         {inMyCar && store && <ActionButton icon={Warehouse} onClick={() => open({ action: 'flytt', to: store.id })}>Till {store.name}</ActionButton>}
+        {canReport && tool.status === 'service' && <ActionButton icon={PackageCheck} primary onClick={() => open({ action: 'retur', self: true })}>Tillbaka från service</ActionButton>}
         {damage}
+        {canReport && <ReportButtons tool={tool} open={open} />}
       </div>
-      {(tool.status === 'service' || (tool.status === 'ute' && !mine)) && (
+      {((tool.status === 'service' && !canReport) || (tool.status === 'ute' && !mine)) && (
         <p className="text-[12px] text-slate-500">
-          {tool.status === 'service' ? 'Förrådet registrerar när den är tillbaka från service.' : 'Står den på någon annan registrerar förrådet returen.'}
+          {tool.status === 'service'
+            ? `${inStoreRoom ? 'En admin' : 'Förrådet'} registrerar när den är tillbaka från service.`
+            : `Står den på någon annan registrerar ${inStoreRoom ? 'en admin' : 'förrådet'} returen.`}
         </p>
       )}
     </div>
@@ -242,6 +258,7 @@ export function ToolDetails({ tool }: { tool: Tool }) {
 
 /** The tool's QR code and a link to print its label. */
 export function ToolQr({ tool }: { tool: Tool }) {
+  const canPrint = useCan('etiketter');
   return (
     <div className="flex items-center gap-4">
       <div className="p-2 rounded-xl border border-slate-200 bg-white shrink-0">
@@ -250,9 +267,9 @@ export function ToolQr({ tool }: { tool: Tool }) {
       <div className="space-y-1.5 min-w-0">
         <p className="text-[13px] font-semibold text-slate-900">QR-etikett {tool.number}</p>
         <p className="text-[12px] text-slate-500 leading-snug">Skanna med mobilkameran för att ta ut, lämna över eller lämna tillbaka.</p>
-        <Link href={`/verktyg/etiketter?id=${tool.id}`} target="_blank" className="inline-flex items-center gap-1.5 text-[12px] font-medium text-blue-600 hover:text-blue-700">
+        {canPrint && <Link href={`/verktyg/etiketter?id=${tool.id}`} target="_blank" className="inline-flex items-center gap-1.5 text-[12px] font-medium text-blue-600 hover:text-blue-700">
           <Printer className="w-3.5 h-3.5" aria-hidden /> Skriv ut etikett
-        </Link>
+        </Link>}
       </div>
     </div>
   );
@@ -268,7 +285,7 @@ const DRAWER_EVENTS = 5;
 
 export function ToolDrawer({ toolId, onClose }: { toolId: string; onClose: () => void }) {
   const tool = useVerktyg((s) => s.tools.find((t) => t.id === toolId));
-  const manage = useCanManage();
+  const manage = useCan('verktyg');
   const { history } = useToolHistory(toolId);
   const [editing, setEditing] = useState(false);
 

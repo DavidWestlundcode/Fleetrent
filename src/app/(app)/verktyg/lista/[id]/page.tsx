@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { ArrowLeft, Download, PackagePlus, Pencil, Search, X } from 'lucide-react';
 import Header from '@/components/layout/Header';
-import { useCanManage, useVerktyg } from '@/lib/verktyg/store';
+import { useCan, useVerktyg } from '@/lib/verktyg/store';
 import { DAY, formatDateTime } from '@/lib/verktyg/format';
 import { exportToCsv } from '@/lib/csv';
 import {
@@ -61,7 +61,7 @@ function ToolView({ tool }: { tool: Tool }) {
   const now = useVerktyg((s) => s.now);
   const movements = useVerktyg((s) => s.movements);
   const consumables = useVerktyg((s) => s.consumables);
-  const manage = useCanManage();
+  const manage = useCan('verktyg');
   const lk = useLookups();
   const { history, loaded } = useToolHistory(tool.id);
   const [editing, setEditing] = useState(false);

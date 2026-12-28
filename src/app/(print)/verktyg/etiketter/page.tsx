@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { QRCodeSVG } from 'qrcode.react';
 import { ChevronLeft, Printer } from 'lucide-react';
-import { useVerktyg } from '@/lib/verktyg/store';
+import { useCan, useVerktyg } from '@/lib/verktyg/store';
 import { compareNumbers, toolQrUrl } from '@/lib/verktyg/format';
 
 // Printable QR labels: 3 × 7 per A4 sheet. The code holds the tool's fixed id
@@ -16,8 +16,21 @@ const PER_SHEET = 21;
 export default function EtiketterPage() {
   return (
     <Suspense fallback={null}>
-      <Etiketter />
+      <Allowed />
     </Suspense>
+  );
+}
+
+function Allowed() {
+  if (useCan('etiketter')) return <Etiketter />;
+  return (
+    <div className="min-h-dvh bg-slate-50 flex items-center justify-center p-6 text-center">
+      <div className="max-w-sm">
+        <p className="text-[15px] font-semibold text-slate-900">Du har inte behörighet att skriva ut etiketter</p>
+        <p className="mt-1 text-[13px] text-slate-500">En admin väljer vem som får det under Inställningar → Användare.</p>
+        <Link href="/verktyg" className="inline-block mt-4 text-[13px] font-medium text-blue-600">Till översikten</Link>
+      </div>
+    </div>
   );
 }
 

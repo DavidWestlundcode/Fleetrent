@@ -17,6 +17,9 @@
 --
 -- Funktionerna är desamma som i verktyg_migration.sql, med reglerna
 -- tillagda. Inga data ändras.
+--
+-- Körs den här om: kör verktyg_forrad_behorigheter_migration.sql efteråt,
+-- annars slutar företagens egna val för förrådet att gälla.
 -- ============================================================
 
 CREATE OR REPLACE FUNCTION verktyg_registrera(

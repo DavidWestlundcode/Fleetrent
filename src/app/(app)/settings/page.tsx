@@ -13,7 +13,7 @@ import { useProducts } from '@/lib/products';
 import { FortnoxProjectImport, VerktygDataCard, VerktygSettings } from '@/components/verktyg/settings';
 import { RolesOverview } from '@/components/verktyg/RolesOverview';
 import { OrgLogoSettings } from '@/components/layout/OrgLogo';
-import { ROLE_LABEL, TOOL_ROLES } from '@/lib/verktyg/roles';
+import { NON_ADMIN_ROLES, ROLE_LABEL, TOOL_ROLES, may } from '@/lib/verktyg/roles';
 import { useVerktyg } from '@/lib/verktyg/store';
 
 const inputClass = 'w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white';
@@ -207,13 +207,16 @@ function SettingsInner() {
 
   const { userId, maxUsers } = useStore();
   const isAdmin = currentUserRole === 'admin';
-  const canManageVerktyg = superAdmin || isAdmin || currentUserRole === 'forrad';
   const tabs = TABS
     .filter((t) => t.id !== 'verktyg' || hasVerktyg)
     .map((t) => (t.id === 'integrations' && !hasRental ? { ...t, label: 'Import och export' } : t));
   // Tools-only companies change role directly in the member list. With rental the pencil does it.
   const toolsOnly = hasVerktyg && !hasRental;
-  const canChangeRoles = isAdmin || superAdmin;
+  const forrad = useVerktyg((s) => s.forrad);
+  const fullAdmin = isAdmin || superAdmin;
+  const mayChangeRoles = may(currentUserRole, superAdmin, forrad, 'inloggningar');
+  // Förråd can be let in to change roles, but never to or from admin.
+  const roleChoices = TOOL_ROLES.filter((r) => fullAdmin || NON_ADMIN_ROLES.includes(r));
   const atUserLimit = members.length >= maxUsers;
 
   const [org, setOrg] = useState<OrgForm>({
@@ -773,7 +776,7 @@ function SettingsInner() {
                                 </div>
                               </div>
                               <div className="flex items-center gap-2">
-                                {toolsOnly && canChangeRoles && !isSelf ? (
+                                {toolsOnly && mayChangeRoles && !isSelf && (fullAdmin || NON_ADMIN_ROLES.includes(m.role)) ? (
                                   <>
                                     {roleSavingId === m.id && <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-400" aria-hidden />}
                                     <select
@@ -784,7 +787,7 @@ function SettingsInner() {
                                       className="px-2.5 py-1.5 text-[13px] font-medium text-slate-700 bg-white border border-slate-200 rounded-lg cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60"
                                     >
                                       {!TOOL_ROLES.some((r) => r === m.role) && <option value={m.role} disabled>{ROLE_LABEL[m.role] ?? m.role}</option>}
-                                      {TOOL_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+                                      {roleChoices.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
                                     </select>
                                   </>
                                 ) : (
@@ -829,7 +832,7 @@ function SettingsInner() {
                   )}
                 </div>
 
-                {hasVerktyg && <RolesOverview myRole={currentUserRole} canEdit={canChangeRoles} />}
+                {hasVerktyg && <RolesOverview myRole={currentUserRole} canEdit={fullAdmin} />}
 
                 {isAdmin && hasVerktyg && (
                   <div className="flex gap-3 bg-blue-50/60 border border-blue-100 rounded-2xl p-4 text-sm text-slate-600">
@@ -1004,11 +1007,11 @@ function SettingsInner() {
                 <div className="space-y-4">
                   {hasRental && (
                     <Suspense fallback={<div className="h-20 bg-slate-50 rounded-xl animate-pulse" />}>
-                      <FortnoxCard verktyg={hasVerktyg} canImportProjects={canManageVerktyg} />
+                      <FortnoxCard verktyg={hasVerktyg} canImportProjects={may(currentUserRole, superAdmin, forrad, 'projekt')} />
                     </Suspense>
                   )}
 
-                  {hasVerktyg && <VerktygDataCard canImport={canManageVerktyg} />}
+                  {hasVerktyg && <VerktygDataCard canImport={may(currentUserRole, superAdmin, forrad, 'verktyg')} />}
 
                   {/* Serviceprotokoll */}
                   {hasRental && (

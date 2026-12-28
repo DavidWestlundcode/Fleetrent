@@ -4,7 +4,7 @@ import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ChevronLeft, CircleCheck, Loader2, Plus, RotateCcw, Trash2, TriangleAlert, Pencil } from 'lucide-react';
 import Header from '@/components/layout/Header';
-import { useCanManage, useVerktyg } from '@/lib/verktyg/store';
+import { useCan, useVerktyg } from '@/lib/verktyg/store';
 import { formatKr, formatQty, telHref } from '@/lib/verktyg/format';
 import type { Project, Tool } from '@/lib/verktyg/types';
 import type { ProjectUsage } from '@/lib/verktyg/store';
@@ -27,7 +27,7 @@ function Projekt() {
   const params = useSearchParams();
   const id = params.get('projekt');
   const { projects, tools } = useVerktyg();
-  const manage = useCanManage();
+  const manage = useCan('projekt');
   const lk = useLookups();
   const [editing, setEditing] = useState<Project | 'new' | null>(null);
   const [toolId, setToolId] = useState<string | null>(null);
@@ -130,7 +130,7 @@ function Projekt() {
 
 function ProjectDetail({ project, onBack, onTool }: { project: Project; onBack: () => void; onTool: (id: string) => void }) {
   const { tools, movements, consumables } = useVerktyg();
-  const manage = useCanManage();
+  const manage = useCan('projekt');
   const lk = useLookups();
   const rows = tools.filter((t) => (t.status === 'ute' || t.status === 'saknas') && t.projectId === project.id);
   const people = Array.from(new Set(rows.map((r) => r.holderId).filter(Boolean))) as string[];

@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { NextResponse } from 'next/server';
+import { callerMay } from '@/lib/verktyg/roles-server';
 import { LIMITS } from '@/lib/rate-limit';
 import { logAuditEvent } from '@/lib/audit-log';
 import { FORTNOX_API, getFortnoxToken } from '@/lib/fortnox';
@@ -11,7 +12,7 @@ import { FORTNOX_API, getFortnoxToken } from '@/lib/fortnox';
 //
 // It only adds and fills in missing names. It never deactivates or renames a project here:
 // a project that is completed in Fortnox is reported, and förrådet decides.
-// Writes go through the user's own client, so RLS (verktyg_kan_hantera) still applies.
+// Writes go through the user's own client, so RLS (verktyg_far) still applies.
 
 type FortnoxProject = {
   ProjectNumber?: string;
@@ -38,8 +39,8 @@ export async function POST() {
       .single();
     const orgId = profile?.organization_id as string | undefined;
     if (!orgId) return NextResponse.json({ error: 'Ingen organisation' }, { status: 400 });
-    if (!profile?.is_super_admin && profile?.role !== 'admin' && profile?.role !== 'forrad') {
-      return NextResponse.json({ error: 'Bara förrådet och admins kan hämta projekt.' }, { status: 403 });
+    if (!await callerMay(supabase, profile, 'projekt')) {
+      return NextResponse.json({ error: 'Du har inte behörighet att lägga upp projekt.' }, { status: 403 });
     }
 
     const token = await getFortnoxToken(orgId);

@@ -4,7 +4,7 @@ import { Suspense, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Search, X, Plus, Upload, Download } from 'lucide-react';
 import Header from '@/components/layout/Header';
-import { useCanManage, useVerktyg } from '@/lib/verktyg/store';
+import { useCan, useVerktyg } from '@/lib/verktyg/store';
 import { DAY, compareNumbers, normalizeNumber } from '@/lib/verktyg/format';
 import { exportToCsv } from '@/lib/csv';
 import { Avatar, Card, WHERE, useLookups, whereOf, whereText } from '@/components/verktyg/ui';
@@ -27,7 +27,7 @@ function ToolList() {
   const router = useRouter();
   const params = useSearchParams();
   const { tools, projects, now } = useVerktyg();
-  const manage = useCanManage();
+  const manage = useCan('verktyg');
   const lk = useLookups();
 
   const status = (params.get('status') as StatusFilter | null) ?? 'alla';
@@ -182,7 +182,7 @@ function ToolList() {
       </main>
       {toolId && <ToolDrawer toolId={toolId} onClose={() => setToolId(null)} />}
       {creating && <ToolForm onClose={() => setCreating(false)} onSaved={(t) => setToolId(t.id)} />}
-      {importing && <ImportDialog onClose={() => { setImporting(false); if (params.has('importera')) setParam('importera', ''); }} />}
+      {importing && manage && <ImportDialog onClose={() => { setImporting(false); if (params.has('importera')) setParam('importera', ''); }} />}
     </>
   );
 }

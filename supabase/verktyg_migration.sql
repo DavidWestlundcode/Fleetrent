@@ -15,6 +15,9 @@
 --   * Händelser och lagerrörelser skrivs BARA via funktionerna längst
 --     ned (verktyg_registrera, forbrukning_*). De kan inte ändras eller
 --     raderas i efterhand, så historiken går att lita på.
+--
+-- Körs den här om: kör verktyg_forrad_behorigheter_migration.sql efteråt,
+-- annars slutar företagens egna val för förrådet att gälla.
 -- ============================================================
 
 

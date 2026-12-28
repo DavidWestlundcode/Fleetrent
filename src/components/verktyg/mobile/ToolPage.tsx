@@ -5,7 +5,7 @@ import {
   ArrowLeftRight, Car, CircleCheck, FolderKanban, MessageSquareText, PackageCheck, PackageOpen, Phone,
   Search, TriangleAlert, Wrench,
 } from 'lucide-react';
-import { useCanManage, useMe, useVerktyg, defaultStore } from '@/lib/verktyg/store';
+import { useCan, useCanManage, useMe, useVerktyg, defaultStore } from '@/lib/verktyg/store';
 import { daysSince, findTool, firstName, formatQty, telHref, timeAgo } from '@/lib/verktyg/format';
 import type { Tool, ToolEvent } from '@/lib/verktyg/types';
 import { Avatar, ProjectTag, StatusBadge, ToolIcon, useLookups } from '../ui';
@@ -53,7 +53,8 @@ export function MobileTool({ idOrNumber }: { idOrNumber: string }) {
 
 function ToolScreen({ tool }: { tool: Tool }) {
   const me = useMe();
-  const manage = useCanManage();
+  const forOthers = useCan('disk');
+  const canReport = useCan('avvikelser');
   const lk = useLookups();
   const { register, loadToolHistory, events, tools, projects, people, locations, consumables, now } = useVerktyg();
   const [flow, setFlow] = useState<Flow>({ step: 'idle' });
@@ -302,7 +303,7 @@ function ToolScreen({ tool }: { tool: Tool }) {
               {carTarget && (
                 <SecondaryButton icon={Car} onClick={() => go({ step: 'move', toId: carTarget.id })} sub="Verktyget hör hemma i bilen från och med nu">Lägg i min bil</SecondaryButton>
               )}
-              {location?.kind === 'bil' && store && (manage || (!!me && location.driverId === me.id)) && (
+              {location?.kind === 'bil' && store && (forOthers || (!!me && location.driverId === me.id)) && (
                 <SecondaryButton icon={PackageCheck} onClick={() => go({ step: 'move', toId: store.id })} sub="Plockas ur bilen och hör hemma i förrådet">Till {store.name}</SecondaryButton>
               )}
               <SecondaryButton icon={TriangleAlert} onClick={() => go({ step: 'damage' })}>Rapportera skada</SecondaryButton>
@@ -428,7 +429,7 @@ function ToolScreen({ tool }: { tool: Tool }) {
           {tool.status === 'ute' && !mineNow && (
             <>
               {me && <BigButton icon={ArrowLeftRight} onClick={() => go({ step: 'project', action: 'overta' })}>Jag har tagit över den</BigButton>}
-              {manage && <SecondaryButton icon={PackageCheck} onClick={() => go({ step: 'retur' })}>Lämna tillbaka åt {firstName(holder?.name) || 'personen'}</SecondaryButton>}
+              {forOthers && <SecondaryButton icon={PackageCheck} onClick={() => go({ step: 'retur' })}>Lämna tillbaka åt {firstName(holder?.name) || 'personen'}</SecondaryButton>}
               <SecondaryButton icon={TriangleAlert} onClick={() => go({ step: 'damage' })}>Rapportera skada</SecondaryButton>
             </>
           )}
@@ -437,7 +438,7 @@ function ToolScreen({ tool }: { tool: Tool }) {
           )}
           {tool.status === 'service' && (
             <>
-              {manage && <BigButton icon={Wrench} onClick={() => go({ step: 'retur' })}>Tillbaka från service</BigButton>}
+              {(forOthers || canReport) && <BigButton icon={Wrench} onClick={() => go({ step: 'retur' })}>Tillbaka från service</BigButton>}
               <SecondaryButton icon={TriangleAlert} onClick={() => go({ step: 'damage' })}>Rapportera skada</SecondaryButton>
             </>
           )}

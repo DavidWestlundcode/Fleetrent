@@ -6,7 +6,7 @@ import {
   ArrowDown, ArrowUp, Bell, ChevronRight, Download, FileSpreadsheet, FolderKanban, History, Loader2, Mail, Plus,
   RefreshCw, Smartphone, Upload, Warehouse, X,
 } from 'lucide-react';
-import { useCanManage, useVerktyg } from '@/lib/verktyg/store';
+import { useCan, useVerktyg } from '@/lib/verktyg/store';
 import type { Location } from '@/lib/verktyg/types';
 import { VerktygGate } from '@/components/verktyg/Gate';
 import { Card, CardHead, ErrorText, Flash, GhostButton, PrimaryButton, inputCls } from '@/components/verktyg/ui';
@@ -23,11 +23,11 @@ export function VerktygSettings() {
 }
 
 function VerktygSettingsInner() {
-  const manage = useCanManage();
+  const manage = useCan('installningar');
   return (
     <div className="space-y-6">
       {!manage && (
-        <Card className="p-4 text-[13px] text-slate-600">Bara förrådet och admins kan ändra inställningarna.</Card>
+        <Card className="p-4 text-[13px] text-slate-600">Du kan se inställningarna men inte ändra dem.</Card>
       )}
       <Stores readOnly={!manage} />
       <ReorderEmails readOnly={!manage} />

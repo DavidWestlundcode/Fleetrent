@@ -4,7 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Car, ChevronLeft, KeyRound, Link2, Loader2, Mail, Pencil, Plus, Search, Trash2, UserRound } from 'lucide-react';
 import Header from '@/components/layout/Header';
-import { useCanManage, useVerktyg } from '@/lib/verktyg/store';
+import { useCan, useVerktyg } from '@/lib/verktyg/store';
 import type { PersonUsage } from '@/lib/verktyg/store';
 import { formatQty, telHref } from '@/lib/verktyg/format';
 import type { Person } from '@/lib/verktyg/types';
@@ -14,7 +14,7 @@ import {
 import { EmptyRegister, ToolTable } from '@/components/verktyg/tables';
 import { ToolDrawer } from '@/components/verktyg/ToolDrawer';
 import { EventRow } from '@/components/verktyg/events';
-import { ROLE_HELP, ROLE_LABEL } from '@/lib/verktyg/roles';
+import { NON_ADMIN_ROLES, ROLE_HELP, ROLE_LABEL } from '@/lib/verktyg/roles';
 
 export default function PersonalPage() {
   return (
@@ -33,7 +33,7 @@ function Personal() {
   const params = useSearchParams();
   const id = params.get('person');
   const { people, tools, locations, accountRoles } = useVerktyg();
-  const manage = useCanManage();
+  const manage = useCan('personal');
   const lk = useLookups();
   const [editing, setEditing] = useState<Person | 'new' | null>(null);
   const [toolId, setToolId] = useState<string | null>(null);
@@ -289,11 +289,12 @@ function PasswordLink({ link }: { link: string }) {
 }
 
 function RoleSelect({ value, onChange, disabled }: { value: string; onChange: (v: string) => void; disabled?: boolean }) {
+  const isAdmin = useIsAdmin();
   return (
     <select value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled} className={inputCls}>
       <option value="tekniker">Tekniker</option>
       <option value="forrad">Förråd</option>
-      <option value="admin">Admin</option>
+      {isAdmin && <option value="admin">Admin</option>}
     </select>
   );
 }
@@ -301,7 +302,7 @@ function RoleSelect({ value, onChange, disabled }: { value: string; onChange: (v
 function PersonForm({ person, onClose, onDeleted }: { person?: Person; onClose: () => void; onDeleted: () => void }) {
   const { savePerson, people, tools, locations } = useVerktyg();
   const [removing, setRemoving] = useState(false);
-  const isAdmin = useIsAdmin();
+  const canLogins = useCan('inloggningar');
   const [name, setName] = useState(person?.name ?? '');
   const [title, setTitle] = useState(person?.title ?? '');
   const [phone, setPhone] = useState(person?.phone ?? '');
@@ -315,7 +316,7 @@ function PersonForm({ person, onClose, onDeleted }: { person?: Person; onClose: 
   const [done, setDone] = useState<{ message: string; link: string | null } | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const offerLogin = !person && isAdmin;
+  const offerLogin = !person && canLogins;
   const wantsLogin = offerLogin && login;
   const dup = name.trim() && people.some((p) => p.id !== savedId && p.active && p.name.toLowerCase() === name.trim().toLowerCase());
   const holding = person ? tools.filter((t) => (t.status === 'ute' || t.status === 'saknas') && t.holderId === person.id).length : 0;
@@ -407,7 +408,7 @@ function PersonForm({ person, onClose, onDeleted }: { person?: Person; onClose: 
       </form>
       {person && person.active && (
         <div className="mt-5 pt-5 border-t border-slate-100">
-          {isAdmin ? <LoginSection person={person} /> : (
+          {canLogins ? <LoginSection person={person} /> : (
             <p className="text-[12.5px] text-slate-500">Inloggningar hanteras av en admin.</p>
           )}
         </div>
@@ -508,9 +509,10 @@ function RemovePerson({ person, holding, drives, onBack, onClose, onDeleted }: {
   );
 }
 
-/** Admin-only: create, link, re-send and change role for a person's login. */
+/** Create, link, re-send and change role for a person's login. Förråd can be let in, but never for an admin's login. */
 function LoginSection({ person }: { person: Person }) {
   const { people, accounts, accountRoles, userId: me, savePerson } = useVerktyg();
+  const isAdmin = useIsAdmin();
   const [mode, setMode] = useState<'idle' | 'create' | 'link'>('idle');
   const [email, setEmail] = useState(person.email);
   const [role, setRole] = useState('tekniker');
@@ -574,6 +576,7 @@ function LoginSection({ person }: { person: Person }) {
   };
 
   const currentRole = person.userId ? accountRoles[person.userId] ?? '' : '';
+  const locked = !isAdmin && !!person.userId && !NON_ADMIN_ROLES.includes(currentRole);
 
   return (
     <div className="space-y-3">
@@ -586,20 +589,24 @@ function LoginSection({ person }: { person: Person }) {
             <UserRound className="w-4 h-4 text-slate-400" /> Kopplad till kontot <span className="font-semibold">{accounts[person.userId] ?? 'okänt konto'}</span>
           </div>
           {person.userId === me ? (
-            <p className="text-[12px] text-slate-500">Det här är ditt eget konto. Din egen roll ändras av en annan admin.</p>
+            <p className="text-[12px] text-slate-500">Det här är ditt eget konto. Din egen roll ändras av {isAdmin ? 'en annan' : 'en'} admin.</p>
+          ) : locked ? (
+            <p className="text-[12px] text-slate-500">Bara en admin kan ändra den här inloggningen.</p>
           ) : (
             <Field label="Roll" hint={ROLE_HELP[currentRole]}>
               <select value={ROLE_HELP[currentRole] ? currentRole : ''} onChange={(e) => changeRole(e.target.value)} disabled={busy} className={inputCls}>
                 {!ROLE_HELP[currentRole] && <option value="">{ROLE_LABEL[currentRole] ?? 'Välj roll'}</option>}
                 <option value="tekniker">Tekniker</option>
                 <option value="forrad">Förråd</option>
-                <option value="admin">Admin</option>
+                {isAdmin && <option value="admin">Admin</option>}
               </select>
             </Field>
           )}
-          <div className="flex flex-wrap gap-2">
-            <GhostButton type="button" onClick={resend} disabled={busy}><Mail className="w-4 h-4" /> Skicka ny inloggningslänk</GhostButton>
-          </div>
+          {!locked && (
+            <div className="flex flex-wrap gap-2">
+              <GhostButton type="button" onClick={resend} disabled={busy}><Mail className="w-4 h-4" /> Skicka ny inloggningslänk</GhostButton>
+            </div>
+          )}
         </div>
       ) : mode === 'create' ? (
         <div className="space-y-3">
@@ -632,7 +639,7 @@ function LoginSection({ person }: { person: Person }) {
           <p className="text-[12.5px] text-slate-500">Utan inloggning kan förrådet fortfarande registrera uttag åt {person.name.split(' ')[0]}. Med inloggning kan hen scanna verktygen själv i mobilen.</p>
           <div className="flex flex-wrap gap-2">
             <PrimaryButton type="button" onClick={() => setMode('create')}><KeyRound className="w-4 h-4" /> Skapa inloggning</PrimaryButton>
-            {free.length > 0 && <GhostButton type="button" onClick={() => setMode('link')}><Link2 className="w-4 h-4" /> Koppla befintligt konto</GhostButton>}
+            {isAdmin && free.length > 0 && <GhostButton type="button" onClick={() => setMode('link')}><Link2 className="w-4 h-4" /> Koppla befintligt konto</GhostButton>}
           </div>
         </div>
       )}

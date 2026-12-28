@@ -11,6 +11,8 @@ import { createClient } from '@/lib/supabase/client';
 import { useMobileNav } from '@/components/layout/MobileNav';
 import OrgSwitcher from '@/components/layout/OrgSwitcher';
 import { clearProductsCache, useProducts } from '@/lib/products';
+import { useVerktyg } from '@/lib/verktyg/store';
+import { may, type Permission } from '@/lib/verktyg/roles';
 import type { User } from '@supabase/supabase-js';
 
 const ROLE_LABELS: Record<string, string> = {
@@ -21,7 +23,7 @@ const ROLE_LABELS: Record<string, string> = {
   tekniker: 'Tekniker',
 };
 
-type NavItem = { href: string; icon: React.ElementType; label: string; exact?: boolean; managersOnly?: boolean };
+type NavItem = { href: string; icon: React.ElementType; label: string; exact?: boolean; needs?: Permission };
 
 const navItems: NavItem[] = [
   { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
@@ -39,13 +41,13 @@ const navItems: NavItem[] = [
 const verktygItems: NavItem[] = [
   { href: '/verktyg', icon: LayoutDashboard, label: 'Översikt', exact: true },
   { href: '/verktyg/lista', icon: Wrench, label: 'Verktyg & maskiner' },
-  { href: '/verktyg/forrad', icon: Warehouse, label: 'Förråd', managersOnly: true },
+  { href: '/verktyg/forrad', icon: Warehouse, label: 'Förråd', needs: 'disk' },
   { href: '/verktyg/servicebilar', icon: Car, label: 'Servicebilar' },
   { href: '/verktyg/forbrukning', icon: Boxes, label: 'Förbrukning' },
   { href: '/verktyg/projekt', icon: FolderKanban, label: 'Projekt' },
   { href: '/verktyg/personal', icon: Users, label: 'Personal' },
   { href: '/verktyg/handelser', icon: History, label: 'Händelser' },
-  { href: '/verktyg/etiketter', icon: QrCode, label: 'QR-etiketter', managersOnly: true },
+  { href: '/verktyg/etiketter', icon: QrCode, label: 'QR-etiketter', needs: 'etiketter' },
 ];
 
 // One settings page for the whole company (profile, company details, users, integrations and
@@ -88,12 +90,12 @@ export default function Sidebar() {
   const rental = products.includes('uthyrning');
   const tools = products.includes('verktyg');
   const role = profile?.role ?? cachedRole;
-  const manager = superAdmin || role === 'admin' || role === 'forrad';
+  const forrad = useVerktyg((s) => s.forrad);
   const sections: { title: string | null; items: NavItem[] }[] = [
     ...(rental ? [{ title: null, items: navItems }] : []),
     ...(tools ? [{
       title: rental ? 'Verktyg' : null,
-      items: [...verktygItems.filter((i) => !i.managersOnly || manager), ...(rental ? [] : [settingsItem])],
+      items: [...verktygItems.filter((i) => !i.needs || may(role, superAdmin, forrad, i.needs)), ...(rental ? [] : [settingsItem])],
     }] : []),
   ];
 

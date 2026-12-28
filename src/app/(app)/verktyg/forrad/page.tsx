@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { PackageOpen, PackageCheck, X, TriangleAlert, Keyboard, Camera } from 'lucide-react';
 import Header from '@/components/layout/Header';
-import { useCanManage, useVerktyg, defaultStore } from '@/lib/verktyg/store';
+import { useCan, useVerktyg, defaultStore } from '@/lib/verktyg/store';
 import { daysSince, timeAgo, firstName } from '@/lib/verktyg/format';
 import {
   Avatar, Card, ErrorText, EventIcon, Flash, ProjectTag, StatusBadge, ToolIcon, describeEvent, inputCls, useLookups,
@@ -19,7 +19,7 @@ type Mode = 'ut' | 'in';
 // The store-room counter registers for other people, so it is for the store room and management.
 // A technician handles their own tools from the tool itself, in the phone or on the computer.
 export default function ForradPage() {
-  const manage = useCanManage();
+  const manage = useCan('disk');
   if (manage) return <Counter />;
   return (
     <>
@@ -27,9 +27,9 @@ export default function ForradPage() {
       <main className="flex-1 overflow-y-auto bg-slate-50/60">
         <div className="p-3 sm:p-6">
           <Card className="p-6 max-w-xl space-y-3">
-            <h2 className="text-[16px] font-semibold text-slate-900">Förrådsdisken sköts av förrådet</h2>
+            <h2 className="text-[16px] font-semibold text-slate-900">Du har inte behörighet till förrådsdisken</h2>
             <p className="text-[13.5px] text-slate-600 leading-relaxed">
-              Här lämnar förrådet ut och tar emot verktyg åt andra. Själv tar du ut, lämnar över och lämnar tillbaka
+              Här lämnas verktyg ut och tas emot åt andra. Själv tar du ut, lämnar över och lämnar tillbaka
               dina verktyg genom att skanna QR-koden med mobilen, eller genom att öppna verktyget under Verktyg &amp; maskiner.
             </p>
             <div className="flex flex-wrap gap-2 pt-1">

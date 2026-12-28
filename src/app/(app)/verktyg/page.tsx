@@ -7,7 +7,7 @@ import {
   Warehouse, PackageOpen, Car, TriangleAlert, Clock, Wrench, ChevronRight, Package, Plus, CircleCheck, Circle, X,
 } from 'lucide-react';
 import Header from '@/components/layout/Header';
-import { useCanManage, useVerktyg } from '@/lib/verktyg/store';
+import { useCan, useVerktyg } from '@/lib/verktyg/store';
 import { DAY, formatKr, formatQty, timeAgo } from '@/lib/verktyg/format';
 import { Avatar, Card, CardHead, ProjectTag, useLookups } from '@/components/verktyg/ui';
 import { Alert, Bar, EmptyRegister, LONG_DAYS, Stat, ToolTable } from '@/components/verktyg/tables';
@@ -19,7 +19,7 @@ import { lowStock } from '@/components/verktyg/consumables';
 export default function VerktygOverviewPage() {
   const router = useRouter();
   const { tools, projects, locations, consumables, events, now, orgName } = useVerktyg();
-  const manage = useCanManage();
+  const manage = useCan('verktyg');
   const lk = useLookups();
   const [toolId, setToolId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);

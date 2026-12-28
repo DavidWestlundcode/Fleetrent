@@ -5,18 +5,30 @@ import { Resend } from 'resend';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { LIMITS } from '@/lib/rate-limit';
 import { logAuditEvent } from '@/lib/audit-log';
+import { NON_ADMIN_ROLES } from '@/lib/verktyg/roles';
+import { callerMay } from '@/lib/verktyg/roles-server';
 
 // FleetOS Verktyg: logins for the people in the tool register.
 //   POST  { personId, email, role }  → create (or grant) an account and link it to the person
 //   POST  { personId, resend: true } → email a new "choose your password" link
 //   PATCH { userId, role }           → change a linked account's role
-// Admins only. The person row is linked with the service-role client so the
+// Admins, and Förråd where the company has chosen that. Förråd can never touch an admin's
+// login, make anyone admin, or let in an account that already exists in FleetOS.
+// The person row is linked with the service-role client so the
 // link can't point at an account outside the organization.
 
 const ROLES = ['tekniker', 'forrad', 'admin'] as const;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-type Caller = { userId: string; email: string; name: string; orgId: string };
+type Caller = { userId: string; email: string; name: string; orgId: string; isAdmin: boolean };
+
+/** May this caller handle that account's login? Read from the account itself, never from the request. */
+async function mayHandle(admin: SupabaseClient, caller: Caller, userId: string): Promise<boolean> {
+  if (caller.isAdmin) return true;
+  const { data } = await admin.from('profiles').select('role, is_super_admin').eq('id', userId).maybeSingle();
+  return !!data && !data.is_super_admin && NON_ADMIN_ROLES.includes(data.role as string);
+}
+const onlyAdmin = () => NextResponse.json({ error: 'Bara en admin kan ändra den här inloggningen.' }, { status: 403 });
 
 async function authorize(): Promise<Caller | NextResponse> {
   const supabase = await createClient();
@@ -31,14 +43,15 @@ async function authorize(): Promise<Caller | NextResponse> {
     .eq('id', user.id)
     .single();
   if (!profile?.organization_id) return NextResponse.json({ error: 'Ingen organisation' }, { status: 400 });
-  if (profile.role !== 'admin' && !profile.is_super_admin) {
-    return NextResponse.json({ error: 'Endast admins kan hantera inloggningar' }, { status: 403 });
+  if (!await callerMay(supabase, profile, 'inloggningar')) {
+    return NextResponse.json({ error: 'Du har inte behörighet att hantera inloggningar' }, { status: 403 });
   }
   return {
     userId: user.id,
     email: user.email ?? '',
     name: (profile.full_name as string) || user.email || 'En kollega',
     orgId: profile.organization_id as string,
+    isAdmin: profile.role === 'admin' || !!profile.is_super_admin,
   };
 }
 
@@ -122,6 +135,7 @@ export async function POST(request: NextRequest) {
     // ── Resend a password link to an already linked account ──
     if (body.resend) {
       if (!person.user_id) return NextResponse.json({ error: 'Personen har ingen inloggning än' }, { status: 400 });
+      if (!await mayHandle(admin, caller, person.user_id as string)) return onlyAdmin();
       const { data: u } = await admin.auth.admin.getUserById(person.user_id as string);
       const email = u?.user?.email;
       if (!email) return NextResponse.json({ error: 'Kontot saknar e-post' }, { status: 400 });
@@ -136,12 +150,16 @@ export async function POST(request: NextRequest) {
     // ── Create or grant a login ──
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     const role = ROLES.includes(body.role) ? (body.role as (typeof ROLES)[number]) : 'tekniker';
+    if (!caller.isAdmin && !NON_ADMIN_ROLES.includes(role)) return NextResponse.json({ error: 'Bara en admin kan göra någon till admin.' }, { status: 403 });
     if (!EMAIL_RE.test(email)) return NextResponse.json({ error: 'Skriv en giltig e-postadress' }, { status: 400 });
     if (!person.active) return NextResponse.json({ error: 'Personen är inaktiverad' }, { status: 400 });
     if (person.user_id) return NextResponse.json({ error: 'Personen har redan en inloggning' }, { status: 400 });
 
     const maxUsers = (org?.max_users as number | null) ?? 5;
     const existing = await findUserByEmail(admin, email);
+    if (existing && !caller.isAdmin) {
+      return NextResponse.json({ error: 'E-postadressen har redan ett konto i FleetOS. Be en admin koppla det.' }, { status: 403 });
+    }
 
     // Every account that joins an organization with the tool register gets a person of its own
     // (a database trigger on organization_members). So the account is linked to this person
@@ -252,6 +270,7 @@ export async function PATCH(request: NextRequest) {
     const userId = typeof body.userId === 'string' ? body.userId : '';
     if (!userId) return NextResponse.json({ error: 'userId krävs' }, { status: 400 });
     if (!ROLES.includes(body.role)) return NextResponse.json({ error: 'Ogiltig roll' }, { status: 400 });
+    if (!caller.isAdmin && !NON_ADMIN_ROLES.includes(body.role)) return NextResponse.json({ error: 'Bara en admin kan göra någon till admin.' }, { status: 403 });
     if (userId === caller.userId) return NextResponse.json({ error: 'Du kan inte ändra din egen roll' }, { status: 400 });
 
     const admin = createAdminClient();
@@ -259,6 +278,7 @@ export async function PATCH(request: NextRequest) {
       .from('organization_members').select('user_id')
       .eq('user_id', userId).eq('organization_id', caller.orgId).maybeSingle();
     if (!membership) return NextResponse.json({ error: 'Kontot finns inte i er organisation' }, { status: 404 });
+    if (!await mayHandle(admin, caller, userId)) return onlyAdmin();
 
     // The role is per account, not per organization. Only change it for
     // accounts that belong to this organization alone, so a FleetOS user from
