@@ -1,4 +1,4 @@
-import { calcRentalBreakdown, calcDiscountedTotal, countBusinessDays, daysBetween } from '@/lib/utils';
+import { calcRentalBreakdown, calcDiscountedTotal, countBusinessDays, countWeekdays, daysBetween } from '@/lib/utils';
 import type { InvoicePeriod } from '@/lib/types';
 import type { createAdminClient } from '@/lib/supabase/admin';
 
@@ -47,7 +47,8 @@ export async function generateContractInvoices(
       const chargeWeekends = (order.charge_weekends as boolean) ?? false;
       const days = chargeWeekends
         ? daysBetween(nextStart, effectiveEnd)
-        : countBusinessDays(nextStart, effectiveEnd);
+        // Only weekends/holidays left since the last delfaktura → 0 days → nothing to bill.
+        : (lastEnd ? countWeekdays : countBusinessDays)(nextStart, effectiveEnd);
 
       if (days <= 0) { skipped++; continue; }
 

@@ -10,7 +10,7 @@ import type {
   ServiceType, ServiceStatus, ArticleType, ArticleUnit, OrderArticle, ContactPerson, CustomerFacility, SpMachine,
   InvoicePeriod, MachineSwap, ReturnArticleCheck,
 } from '@/lib/types';
-import { generateOrderNumber, calcRentalBreakdown, calcDiscountedTotal, countBusinessDays, daysBetween } from '@/lib/utils';
+import { generateOrderNumber, calcRentalBreakdown, calcDiscountedTotal, countBusinessDays, countWeekdays, daysBetween } from '@/lib/utils';
 
 type DbRow = Record<string, unknown>;
 
@@ -899,7 +899,7 @@ export const useStore = create<AppStore>()((set, get) => ({
 
     let newPeriod: InvoicePeriod | null = null;
     if (periodStart <= today) {
-      const days = order.chargeWeekends ? daysBetween(periodStart, today) : countBusinessDays(periodStart, today);
+      const days = order.chargeWeekends ? daysBetween(periodStart, today) : (lastInvoiceEnd ? countWeekdays : countBusinessDays)(periodStart, today);
       if (days > 0) {
         const breakdown = calcRentalBreakdown(periodStart, today, order.chargeWeekends ?? false, order.dailyPrice, order.weeklyPrice, order.monthlyPrice);
         const amount = calcDiscountedTotal(

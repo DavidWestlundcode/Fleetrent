@@ -1,6 +1,6 @@
 ﻿import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { calcRentalBreakdown, calcDiscountedTotal, countBusinessDays, daysBetween } from '@/lib/utils';
+import { calcRentalBreakdown, calcDiscountedTotal, countBusinessDays, countWeekdays, daysBetween } from '@/lib/utils';
 import { NextResponse, type NextRequest } from 'next/server';
 import { LIMITS } from '@/lib/rate-limit';
 import type { InvoicePeriod, OrderArticle } from '@/lib/types';
@@ -182,7 +182,9 @@ export async function POST(request: NextRequest) {
     const chargeWeekends = (orderRow.charge_weekends as boolean) ?? false;
     // Whether to count weekends is purely the order's own setting — independent of whether it's
     // open-ended or fixed-term (that only decides which end date to measure from, above).
-    const hasRemainingDays = startDate <= endDate;
+    // After a delfaktura, a remainder of only weekends/holidays is nothing left to bill either.
+    const hasRemainingDays = startDate <= endDate
+      && (chargeWeekends || !lastInvoiceEnd || countWeekdays(startDate, endDate) > 0);
     const calendarDays = hasRemainingDays ? daysBetween(startDate, endDate) : 0;
     const days = !hasRemainingDays ? 0 : chargeWeekends
       ? calendarDays

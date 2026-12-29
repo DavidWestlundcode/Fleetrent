@@ -7,7 +7,7 @@ import Header from '@/components/layout/Header';
 import { MachineStatusBadge, OrderStatusBadge, LongTermBadge, SentToAccountingBadge } from '@/components/ui/StatusBadge';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { useStore } from '@/store';
-import { formatCurrency, formatDate, formatDateTime, daysBetween, daysUntil, calcBreakdown, calcRentalBreakdown, calcDiscountedTotal, countBusinessDays } from '@/lib/utils';
+import { formatCurrency, formatDate, formatDateTime, daysBetween, daysUntil, calcBreakdown, calcRentalBreakdown, calcDiscountedTotal, countBusinessDays, countWeekdays } from '@/lib/utils';
 import { ARTICLE_UNIT_LABELS } from '@/lib/types';
 
 export default function OrderDetailPage() {
@@ -75,7 +75,7 @@ export default function OrderDetailPage() {
   const canInvoice = (order.status === 'aktiv' || order.status === 'klar_for_fakturering') && nextInvoiceStart <= effectiveEnd;
 
   const newInvoiceDays = invoiceEndDate && invoiceEndDate >= nextInvoiceStart
-    ? (order.chargeWeekends ? daysBetween(nextInvoiceStart, invoiceEndDate) : countBusinessDays(nextInvoiceStart, invoiceEndDate))
+    ? (order.chargeWeekends ? daysBetween(nextInvoiceStart, invoiceEndDate) : (lastInvoiceEnd ? countWeekdays : countBusinessDays)(nextInvoiceStart, invoiceEndDate))
     : 0;
   const newInvoiceBreakdown = newInvoiceDays > 0
     ? calcRentalBreakdown(nextInvoiceStart, invoiceEndDate, order.chargeWeekends ?? false, order.dailyPrice, order.weeklyPrice, order.monthlyPrice)

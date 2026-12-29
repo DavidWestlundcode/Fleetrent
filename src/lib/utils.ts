@@ -128,9 +128,13 @@ export function calcRentalBreakdown(
     cursor = isoDate(new Date(new Date(cursor).getTime() + 86400000));
   }
 
+  // A leftover tail made up of nothing but weekends/holidays costs nothing on top of a month or
+  // week block — 30 nov–31 dec is one month, not one month plus nyårsafton. Only a rental with no
+  // block at all keeps countBusinessDays' one-day minimum (a machine out just over a weekend).
   const daysStart = cursor;
+  const countTail = months > 0 || weeks > 0 ? countWeekdays : countBusinessDays;
   const days = cursor <= endDate
-    ? (chargeWeekends ? daysBetween(cursor, endDate) : countBusinessDays(cursor, endDate))
+    ? (chargeWeekends ? daysBetween(cursor, endDate) : countTail(cursor, endDate))
     : 0;
 
   return {
@@ -249,7 +253,8 @@ export function getSwedishHolidays(year: number): Set<string> {
 // Swedish browser kept the clock at local midnight+offset, so after the October DST switch the
 // cursor ran an hour past the UTC end and the last day was dropped (10 okt–9 nov gave 20, not 21),
 // and after the March switch isoDate() lagged a day and misplaced the Easter holidays.
-export function countBusinessDays(start: string, end: string): number {
+// Returns 0 for a span of only weekends/holidays; see countBusinessDays for the billable minimum.
+export function countWeekdays(start: string, end: string): number {
   const startDate = new Date(`${start.slice(0, 10)}T00:00:00Z`);
   const endDate = new Date(`${end.slice(0, 10)}T00:00:00Z`);
   const holidays = new Set<string>();
@@ -263,7 +268,12 @@ export function countBusinessDays(start: string, end: string): number {
     if (day !== 0 && day !== 6 && !holidays.has(isoDate(cur))) count++;
     cur.setUTCDate(cur.getUTCDate() + 1);
   }
-  return Math.max(1, count);
+  return count;
+}
+
+// countWeekdays with a one-day minimum: a rental that only spans a weekend is still billed a day.
+export function countBusinessDays(start: string, end: string): number {
+  return Math.max(1, countWeekdays(start, end));
 }
 
 export function generateId(): string {
