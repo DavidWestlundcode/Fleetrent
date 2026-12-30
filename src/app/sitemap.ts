@@ -31,7 +31,7 @@ const PAGES: { path: string; lastModified: string }[] = [
   { path: '/changelog', lastModified: '2026-12-15' },
   { path: '/roadmap', lastModified: '2026-10-07' },
   { path: '/press', lastModified: '2026-12-15' },
-  { path: '/karriar', lastModified: '2026-12-11' },
+  { path: '/karriar', lastModified: '2026-12-30' },
   { path: '/villkor', lastModified: '2026-09-15' },
   { path: '/integritetspolicy', lastModified: '2026-12-25' },
   { path: '/gdpr', lastModified: '2026-12-15' },

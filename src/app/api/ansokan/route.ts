@@ -6,7 +6,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^[+\d\s\-()]{6,20}$/;
 const RECIPIENTS = ['david@fleetos.se', 'elias@fleetos.se'];
 // Roles the careers page advertises; anything else is refused rather than mailed.
-const ROLES = ['Mötesbokare'];
+const ROLES = ['Account Manager'];
 // Vercel caps a function's request body at 4.5 MB, so the CV must fit under that with the fields.
 const MAX_CV_BYTES = 4 * 1024 * 1024;
 // Checked against the file's first bytes, so a renamed file of another kind is turned away.

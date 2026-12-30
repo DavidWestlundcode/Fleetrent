@@ -111,7 +111,7 @@ export default function AnsokanForm({ role }: { role: string }) {
           rows={5}
           maxLength={4000}
           className="w-full px-3 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 resize-y"
-          placeholder="Vad har du gjort tidigare, och varför vill du boka möten åt oss?"
+          placeholder="Vad har du gjort tidigare, och varför vill du sälja FleetOS?"
         />
       </div>
 
